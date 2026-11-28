@@ -3,3 +3,4 @@
 /builds/
 *.translation
 /build/
+/build_commit.txt

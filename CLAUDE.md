@@ -44,5 +44,7 @@ design PDFs (rulebook, cards, player aid, tokens) live one folder up.
   runs. If you add a Game var the board shows, add it to `Online.SYNC`. `tools/online_check.gd` links a host
   and a guest UI in one process and plays 8 rounds. Web export: preset "Web" in `export_presets.cfg`
   (no threads, so plain static hosting works), then copy `web/*.js` next to `index.html`.
+  Before exporting, write `git rev-parse --short HEAD > build_commit.txt` (gitignored): main.gd's `_add_version_label()`
+  shows it with `application/config/version` in the bottom-right corner (editor runs ask git directly).
 - `docs/rules-gaps.md`: every ambiguous rule and the reading the engine uses.
   Update it when a reading changes.

@@ -72,6 +72,7 @@ func _ready() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 8)
 	add_child(margin)
+	_add_version_label()
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 6)
 	margin.add_child(root)
@@ -1497,6 +1498,28 @@ func _open_editor() -> void:
 		if ed.temp_game:
 			g = null
 		_init_format())
+
+## Small "v0.1a · abc1234" label in the bottom-right corner, above every screen (rulebook and editor too).
+## The commit comes from res://build_commit.txt, written at export time; editor runs ask git directly.
+func _add_version_label() -> void:
+	var commit := FileAccess.get_file_as_string("res://build_commit.txt").strip_edges()
+	if commit == "":
+		var out := []
+		if OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "rev-parse", "--short", "HEAD"], out) == 0:
+			commit = str(out[0]).strip_edges()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	var lbl := Label.new()
+	lbl.name = "VersionLabel"
+	lbl.text = "v%s · %s" % [ProjectSettings.get_setting("application/config/version", "?"), commit if commit != "" else "dev"]
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.modulate = Color(1, 1, 1, 0.45)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(lbl)
+	lbl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
+	lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 func _open_rules() -> void:
 	var rb: Control = preload("res://src/scenes/rules/rulebook.gd").new()

@@ -35,8 +35,8 @@ orders and bids stay secret until both have confirmed, and the game runs in the 
 must keep the page open (a dropped connection reconnects by itself). Moves travel through free public relay servers (MQTT over secure websockets), so it works on any
 network, including mobile data.
 
-To rebuild it: `godot --headless --export-release Web build/web/index.html`, then `cp web/*.js build/web/`,
-and upload `build/web` to any static host.
+To rebuild it: `git rev-parse --short HEAD > build_commit.txt`, `godot --headless --export-release Web build/web/index.html`, then `cp web/*.js build/web/`,
+and upload `build/web` to any static host. The bottom-right corner of every screen shows the version and that commit (`v0.1a · abc1234`), so both online players can check they run the same build.
 
 ## Files
 
