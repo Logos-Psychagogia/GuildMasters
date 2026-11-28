@@ -219,7 +219,7 @@ func _s2() -> void:
 	_p("Each round has five phases:")
 	_rows([
 		["upgrade", "1. Dawn", "Priority passes. Dawn abilities trigger. Quests and locations whose time is over leave. Quests, legendary quests and mercenary slots refill (locations don't)."],
-		["bid", "2. Morning", "In secret, each player gives every mercenary an order and places bids on mercenaries and locations in the rows. A cover screen hides your choices from the other player."],
+		["bid", "2. Morning", "In secret, each player gives every mercenary an order and places bids on mercenaries and locations in the rows. Online, both players do this at the same time on their own screens; in hot-seat a cover screen hides your choices from the other player."],
 		["attack", "3. Noon", "Orders are revealed and resolved in this order: [b]attacks[/b], then [b]quests[/b], then [b]auctions[/b]."],
 		["fame", "4. Evening", "Conquered and bought locations change owner. Completed quests pay their rewards."],
 		["night", "5. Night", "Build (upgrades, walls, buildings, equipment), then Production (Work, Activate, income), then Wages."]])

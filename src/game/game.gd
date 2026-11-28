@@ -8,6 +8,7 @@ signal changed
 signal logged(text: String)
 signal need_choice(req: Dictionary)
 signal choice_made(ans)
+signal secret_made(pi: int, ans)
 
 const RES := ["gold", "wood", "stone", "metal"]
 
@@ -35,6 +36,8 @@ var item_deck: Array = []
 var fame_tiles := {}          # fame space -> tile id
 var fame_taken := {}          # fame space -> player index who took its tile
 var pending := {}
+var simultaneous := false     # online: humans answer secret requests at the same time
+var secret := {}              # pi -> open secret request while several humans answer at once
 var log_lines: Array = []
 var game_over := false
 var final_scores: Array = []
@@ -565,6 +568,36 @@ func ask(pi: int, kind: String, prompt: String, data: Dictionary = {}):
 func provide(a) -> void:
 	choice_made.emit(a)
 
+## A secret request (Morning orders and bids, Round 1 bid) for each player in pis. Returns {pi: answer}.
+## Hot-seat: one after another. Online (simultaneous): every human gets theirs at once through
+## need_choice, answers with provide_secret(), and nothing is revealed until all have answered.
+func ask_secret(pis: Array, kind: String, prompt: Callable, data: Dictionary = {}) -> Dictionary:
+	var out := {}
+	var humans := pis.filter(func(pi): return not bots[pi])
+	for pi in pis:
+		if bots[pi] or not simultaneous or humans.size() < 2:
+			out[pi] = await ask(pi, kind, prompt.call(pi), data)
+	if out.size() == pis.size():
+		return out
+	for pi in humans:
+		var req := data.duplicate()
+		req["player"] = pi
+		req["kind"] = kind
+		req["prompt"] = prompt.call(pi)
+		secret[pi] = req
+	changed.emit()
+	for pi in humans:
+		need_choice.emit(secret[pi])
+	while not secret.is_empty():
+		var r: Array = await secret_made
+		if secret.has(r[0]):
+			secret.erase(r[0])
+			out[r[0]] = r[1]
+	return out
+
+func provide_secret(pi: int, a) -> void:
+	secret_made.emit(pi, a)
+
 ## Returns the chosen index, or -1 for the optional none_label / no options.
 func pick(pi: int, prompt: String, options: Array, none_label := "") -> int:
 	if options.is_empty():
@@ -772,10 +805,11 @@ func morning() -> void:
 	if round_num == 1:
 		await first_hire()
 		return
-	for pi in order():
+	for pi in n:
 		bids[pi] = {}
-		var ans = await ask(pi, "morning", "%s: give every mercenary an order and place bids. This is secret." % players[pi].name)
-		apply_morning(pi, ans)
+	var answers := await ask_secret(order(), "morning", func(pi): return "%s: give every mercenary an order and place bids. This is secret." % players[pi].name)
+	for pi in order():
+		apply_morning(pi, answers[pi])
 	phase = "Reveal"
 	for pi in order():
 		note(orders_text(pi))
@@ -867,9 +901,10 @@ func first_hire() -> void:
 	var waiting := order()
 	while not waiting.is_empty() and not merc_row.is_empty():
 		var round_bids := {}   # uid -> {pi: amount}
+		var answers := await ask_secret(waiting, "first_bid", func(pi): return "Round 1 — %s: bid on exactly one mercenary (secret). Minimum bid = its cost. Highest bid wins and pays the second-highest bid." % players[pi].name,
+			{"mercs": merc_row.map(func(m): return m.uid)})
 		for pi in waiting:
-			var ans = await ask(pi, "first_bid", "Round 1 — %s: bid on exactly one mercenary (secret). Minimum bid = its cost. Highest bid wins and pays the second-highest bid." % players[pi].name,
-				{"mercs": merc_row.map(func(m): return m.uid)})
+			var ans = answers[pi]
 			var m := row_merc(int(ans.get("uid", -1)))
 			if m.is_empty():
 				m = merc_row[0]

@@ -20,6 +20,7 @@ var guest: Control
 var frames := 0
 var fails := 0
 var acted := [0, 0]
+var both_sealing := 0   # ticks where host and guest were placing secret bids at the same time
 
 func _initialize() -> void:
 	var scene := load("res://src/scenes/main/main.tscn")
@@ -86,9 +87,12 @@ func _process(_d: float) -> bool:
 		check(same, "guest board differs from host board")
 		check(guest.g.players[1].name == "Bob" and g.players[0].name == "Ann", "names")
 		check(acted[0] > 5 and acted[1] > 5, "both sides acted %s" % [acted])
+		check(both_sealing > 0, "online secret bids were never simultaneous")
 		check(g.round_num > 8 or g.game_over, "reached round %d only" % g.round_num)
 		print("guest log lines with Bob building: ", g.log_lines.filter(func(l): return l.begins_with("Bob builds") or l.begins_with("Bob upgrades")).size())
-		return _done("round %d, phase %s, actions host %d guest %d" % [g.round_num, g.phase, acted[0], acted[1]])
+		return _done("round %d, phase %s, actions host %d guest %d, simultaneous bid ticks %d" % [g.round_num, g.phase, acted[0], acted[1], both_sealing])
+	if host.mode in ["morning", "first_bid"] and guest.mode in ["morning", "first_bid"]:
+		both_sealing += 1
 	for i in 2:
 		var ui: Control = [host, guest][i]
 		if ui.mode != "":

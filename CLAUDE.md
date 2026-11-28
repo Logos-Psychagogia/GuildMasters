@@ -22,7 +22,7 @@ design PDFs (rulebook, cards, player aid, tokens) live one folder up.
   bottom bar. Both guild panels sit in `guild_row` (pinned); `guild_box` scrolls the team of `view_pi`
   (`_render_team`, card strips via `_strip`). `fmt()` turns rules text into bbcode with icons from
   `assets/icons/` (stat icon + number + stat are glued with a no-break space, ". Owner:" starts a new line;
-  `tools/wrap_check.gd` checks both on every card text). Secret requests get a pass-the-device cover.
+  `tools/wrap_check.gd` checks both on every card text). Secret requests get a pass-the-device cover (hot-seat only).
 - `assets/cards/<mercs|locs|items|quests|guilds>/<card id>.svg`: one picture per card, shown in the
   card header via `_card(..., art)` / `card_art()` in main.gd. A new card id without an SVG just shows no picture.
 - Ability blocks: mercenary `abil` (per level) and equipment `abil` are lists of
@@ -41,7 +41,9 @@ design PDFs (rulebook, cards, player aid, tokens) live one folder up.
   through two free public MQTT brokers over wss, deduplicated and re-ordered on arrival; `?local` in the URL links two tabs of one browser instead). The host's browser runs the Game and
   sends the guest a state snapshot (`Online.SYNC` vars + new log lines) on every `changed`, plus every
   request; the guest answers its own requests and sends Build actions (`_act()` in main.gd), which the host
-  runs. If you add a Game var the board shows, add it to `Online.SYNC`. `tools/online_check.gd` links a host
+  runs. If you add a Game var the board shows, add it to `Online.SYNC`. Secret requests
+  (`morning`, `first_bid`) go through `Game.ask_secret()`: online (`g.simultaneous`) both humans get theirs at once
+  (`Game.secret`, answered with `provide_secret`); hot-seat asks them one after another. `tools/online_check.gd` links a host
   and a guest UI in one process and plays 8 rounds. Web export: preset "Web" in `export_presets.cfg`
   (no threads, so plain static hosting works), then copy `web/*.js` next to `index.html`.
   Before exporting, write `git rev-parse --short HEAD > build_commit.txt` (gitignored): main.gd's `_add_version_label()`

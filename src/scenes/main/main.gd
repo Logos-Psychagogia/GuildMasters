@@ -565,6 +565,7 @@ func _new_game(names: Array, bots: Array, seed_val: int) -> void:
 	g.changed.connect(_mark_dirty)
 	g.logged.connect(_on_log)
 	g.need_choice.connect(_on_need)
+	g.simultaneous = net != null   # online: both players seal their bids at the same time
 	log_box.clear()
 	g.setup(names, bots, seed_val)   # its log lines arrive through `logged`
 	_clear(bar)
@@ -1137,11 +1138,18 @@ func _humans() -> int:
 	return g.bots.count(false)
 
 func _on_need(r: Dictionary) -> void:
+	var pi: int = r.player
+	if net and net.is_host and g.secret.has(pi) and pi != me:   # simultaneous secret request: the guest's own
+		_sync()
+		net.send({"t": "req", "r": r})
+		return
 	mode = ""
 	targeting = {}
 	_clear(bar)
 	_refresh()
-	var pi: int = r.player
+	if net and net.is_host and g.secret.has(pi):
+		_begin(r)
+		return
 	if net:
 		if net.is_host:
 			waiting_guest = pi != me
@@ -1190,9 +1198,15 @@ func _answer(a) -> void:
 	team = {}
 	primary_btn = null
 	_clear(bar)
+	var sealed: bool = net != null and req.get("kind", "") in ["morning", "first_bid"]
 	if net and not net.is_host:
 		net.send({"t": "answer", "a": a})
-		bar.add_child(_rich("[i]Sent. Waiting for the game to go on…[/i]"))
+		bar.add_child(_rich("[i]Your bids are sealed. Waiting for your opponent…[/i]" if sealed else "[i]Sent. Waiting for the game to go on…[/i]"))
+		return
+	if g.secret.has(me):
+		if g.secret.size() > 1:
+			bar.add_child(_rich("[i]Your bids are sealed. Waiting for your opponent…[/i]"))
+		g.call_deferred("provide_secret", me, a)
 		return
 	g.call_deferred("provide", a)
 
@@ -1400,7 +1414,9 @@ func _on_net(d: Dictionary) -> void:
 				else:   # the guest rejoined or said hello twice: send everything again
 					_resend_all()
 			"answer":
-				if waiting_guest and not g.pending.is_empty():
+				if g.secret.has(1 - me):
+					g.call_deferred("provide_secret", 1 - me, Online.sanitize(g.secret[1 - me], d.get("a")))
+				elif waiting_guest and not g.pending.is_empty():
 					waiting_guest = false
 					g.call_deferred("provide", Online.sanitize(g.pending, d.get("a")))
 			"act":
@@ -1460,6 +1476,8 @@ func _resend_all() -> void:
 	_sync()
 	if not g.pending.is_empty():
 		net.send({"t": "req", "r": g.pending})
+	if g.secret.has(1 - me):
+		net.send({"t": "req", "r": g.secret[1 - me]})
 ## Shown while the other player decides.
 func _waiting(r: Dictionary) -> void:
 	mode = ""
