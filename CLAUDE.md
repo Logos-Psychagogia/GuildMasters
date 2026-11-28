@@ -21,7 +21,8 @@ design PDFs (rulebook, cards, player aid, tokens) live one folder up.
   Attack orders go through `targeting`. Other requests (`pick`, `amounts`) use the
   bottom bar. Both guild panels sit in `guild_row` (pinned); `guild_box` scrolls the team of `view_pi`
   (`_render_team`, card strips via `_strip`). `fmt()` turns rules text into bbcode with icons from
-  `assets/icons/` (stat icon + number + stat are glued with a no-break space, ". Owner:" starts a new line;
+  `assets/icons/` (stat icons are glyphs of `_stat_font()` so "per 3 Might" is plain text that never wraps inside, since Godot
+  can break on both sides of any [img]; ". Owner:" starts a new line;
   `tools/wrap_check.gd` checks both on every card text). Secret requests get a pass-the-device cover (hot-seat only).
 - `assets/cards/<mercs|locs|items|quests|guilds>/<card id>.svg`: one picture per card, shown in the
   card header via `_card(..., art)` / `card_art()` in main.gd. A new card id without an SVG just shows no picture.

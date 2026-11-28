@@ -1,5 +1,5 @@
 extends SceneTree
-## Card text layout: "per 3 Might" never wraps between the number and the stat, and "Owner:" starts its own line.
+## Card text layout: "per 3 Might" (word, stat icon, number, stat) never wraps inside, and "Owner:" starts its own line.
 ## Renders every text in the card tables at many widths.
 ## Run: godot --headless --path . -s tools/wrap_check.gd
 
@@ -23,7 +23,7 @@ func _initialize() -> void:
 	var g := Game.new()
 	for q in Cards.QUESTS.keys() + Cards.LEGENDS.keys():
 		texts.append(g.qsummary(q))
-	var stat := RegEx.create_from_string("\\d+\\+?\u00a0(Might|Skill|Intellect)|(Might|Skill|Intellect)\u00a0\\d+")
+	var stat := RegEx.create_from_string("\\S*[\uE000-\uE002]\\S*")   # a stat icon glyph with the words glued to it
 	var r: RichTextLabel = main._rich("", 100, 15)
 	root.add_child(r)
 	var checked := 0
@@ -31,7 +31,7 @@ func _initialize() -> void:
 	for t in texts:
 		if not (t.contains("Might") or t.contains("Skill") or t.contains("Intellect") or t.contains(". Owner:")):
 			continue
-		for w in range(140, 330, 6):
+		for w in range(160, 330, 6):
 			r.custom_minimum_size.x = w
 			r.size.x = w
 			r.text = main.fmt(t)

@@ -209,6 +209,37 @@ func card_art(key: String) -> Texture2D:
 		tex_cache[ART + key] = t
 	return tex_cache[ART + key]
 
+## Adds glyphs U+E000-E002 (Might, Skill, Intellect icons) and U+E003 (a small gap) to the default font as a
+## fallback, so a stat icon is a character that line breaking keeps with its neighbours. Scales with the text.
+func _stat_font() -> void:
+	var base: Font = get_theme_default_font()
+	if base.fallbacks.any(func(f): return f.has_meta("stat_icons")):
+		return
+	const S := 64
+	var f := FontFile.new()
+	f.set_meta("stat_icons", true)
+	f.fixed_size = S
+	f.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_ENABLED
+	f.set_cache_ascent(0, S, S * 0.8)
+	f.set_cache_descent(0, S, S * 0.2)
+	var sz := Vector2i(S, 0)
+	var atlas := Image.create(S * 6, S * 2, false, Image.FORMAT_RGBA8)
+	for k in 3:
+		var img := Image.new()
+		img.load_svg_from_string(FileAccess.get_file_as_string(ICONS + ["might", "skill", "intellect"][k] + ".svg"), 2.0)
+		img.convert(Image.FORMAT_RGBA8)
+		img.resize(S * 2, S * 2)
+		atlas.blit_rect(img, Rect2i(0, 0, S * 2, S * 2), Vector2i(k * S * 2, 0))
+		var g := 0xE000 + k
+		f.set_glyph_advance(0, S, g, Vector2(S * 1.55, 0))
+		f.set_glyph_offset(0, sz, g, Vector2(S * 0.2, -S * 0.95))
+		f.set_glyph_size(0, sz, g, Vector2(S * 1.2, S * 1.2))
+		f.set_glyph_uv_rect(0, sz, g, Rect2(k * S * 2, 0, S * 2, S * 2))
+		f.set_glyph_texture_idx(0, sz, g, 0)
+	f.set_glyph_advance(0, S, 0xE003, Vector2(S * 0.25, 0))
+	f.set_texture_image(0, sz, 0, atlas)
+	base.fallbacks = base.fallbacks + [f]
+
 func _init_format() -> void:
 	word_res.clear()
 	card_refs.clear()
@@ -218,12 +249,17 @@ func _init_format() -> void:
 		["\\bNight:", ii("night") + " Night:"], ["\\bActivate:", ii("activate") + " Activate:"], ["\\bWork:", ii("work") + " [b]Work:[/b]"],
 		["\\bWhen attacking:", ii("attack") + " When attacking:"],
 		["\\. Owner:", "\n[b]Owner[/b]:"], ["\\bOwner:", "[b]Owner:[/b]"]]   # the owner bonus gets its own line
-	# Stats: the icon goes before the number, with a no-break space, so "per 3 Might" / "needs Might 3" never wrap between number and stat.
-	for st in [["Might", "might", "ff8a7a"], ["Skill", "skill", "7fe0a0"], ["Intellect", "intellect", "8fb8ff"]]:
-		var word := "[color=#%s][b]%s[/b][/color]" % [st[2], st[0]]
-		pairs.append(["\\b(\\d+\\+?) %s\\b" % st[0], ii(st[1]) + "$1\u00a0" + word])
-		pairs.append(["(?<!\\])\\b%s (\\d+)\\b" % st[0], ii(st[1]) + word + "\u00a0$1"])
-		pairs.append(["(?<!\\])\\b%s\\b" % st[0], ii(st[1]) + word])
+	# Stats: icon, number and stat are plain text (icons are glyphs of _stat_font, no spaces), so "per 3 Might"
+	# never wraps inside. Inline [img] objects can't be glued: Godot allows a line break on both sides of every image.
+	_stat_font()
+	for k in 3:
+		var st: String = ["Might", "Skill", "Intellect"][k]
+		var ic := char(0xE000 + k)
+		var w := ic + "[color=#%s][b]%s[/b][/color]" % [["ff8a7a", "7fe0a0", "8fb8ff"][k], st]
+		var glue := "(?:(?<=[\\w=]) )?"   # glued to the word before it, unless that ends in punctuation
+		pairs.append([glue + "([+-]?\\d+\\+?) %s\\b" % st, w.replace(ic, ic + "$1" + char(0xE003))])
+		pairs.append([glue + "(?<!\\])\\b%s (\\d+)\\b" % st, w + char(0xE003) + "$1"])
+		pairs.append([glue + "(?<!\\])\\b%s\\b" % st, w])
 	for p in pairs:
 		var r := RegEx.new()
 		r.compile(p[0])
