@@ -36,8 +36,8 @@ design PDFs (rulebook, cards, player aid, tokens) live one folder up.
 - `tools/sim_check.gd`: rule assertions + 40 seeded bot-vs-bot games.
   `tools/ui_smoke.gd`: drives the real UI for 8 rounds. Run both headless after
   any rules change.
-- Online play (web build only): `src/game/online.gd` (`Online`) + `web/net.js` (PeerJS, peer to peer, room
-  codes; `?local` in the URL links two tabs of one browser instead). The host's browser runs the Game and
+- Online play (web build only): `src/game/online.gd` (`Online`) + `web/net.js` (room codes; messages relayed
+  through two free public MQTT brokers over wss, deduplicated and re-ordered on arrival; `?local` in the URL links two tabs of one browser instead). The host's browser runs the Game and
   sends the guest a state snapshot (`Online.SYNC` vars + new log lines) on every `changed`, plus every
   request; the guest answers its own requests and sends Build actions (`_act()` in main.gd), which the host
   runs. If you add a Game var the board shows, add it to `Online.SYNC`. `tools/online_check.gd` links a host
