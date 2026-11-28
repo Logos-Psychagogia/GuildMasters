@@ -215,9 +215,14 @@ func _init_format() -> void:
 		["\\bgold\\b", ii("gold")], ["\\bwood\\b", ii("wood")], ["\\bstone\\b", ii("stone")], ["\\bmetal\\b", ii("metal")],
 		["\\bfame\\b", ii("fame")], ["\\bXP\\b", ii("xp")], ["\\b[Dd]efense\\b", ii("defense")],
 		["\\bNight:", ii("night") + " Night:"], ["\\bActivate:", ii("activate") + " Activate:"], ["\\bWork:", ii("work") + " [b]Work:[/b]"],
-		["\\bWhen attacking:", ii("attack") + " When attacking:"], ["\\bOwner:", "[b]Owner:[/b]"],
-		["\\bMight\\b", ii("might") + "[color=#ff8a7a][b]Might[/b][/color]"], ["\\bSkill\\b", ii("skill") + "[color=#7fe0a0][b]Skill[/b][/color]"],
-		["\\bIntellect\\b", ii("intellect") + "[color=#8fb8ff][b]Intellect[/b][/color]"]]
+		["\\bWhen attacking:", ii("attack") + " When attacking:"],
+		["\\. Owner:", "\n[b]Owner[/b]:"], ["\\bOwner:", "[b]Owner:[/b]"]]   # the owner bonus gets its own line
+	# Stats: the icon goes before the number, with a no-break space, so "per 3 Might" / "needs Might 3" never wrap between number and stat.
+	for st in [["Might", "might", "ff8a7a"], ["Skill", "skill", "7fe0a0"], ["Intellect", "intellect", "8fb8ff"]]:
+		var word := "[color=#%s][b]%s[/b][/color]" % [st[2], st[0]]
+		pairs.append(["\\b(\\d+\\+?) %s\\b" % st[0], ii(st[1]) + "$1\u00a0" + word])
+		pairs.append(["(?<!\\])\\b%s (\\d+)\\b" % st[0], ii(st[1]) + word + "\u00a0$1"])
+		pairs.append(["(?<!\\])\\b%s\\b" % st[0], ii(st[1]) + word])
 	for p in pairs:
 		var r := RegEx.new()
 		r.compile(p[0])
