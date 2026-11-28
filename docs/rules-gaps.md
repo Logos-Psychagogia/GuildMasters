@@ -67,7 +67,8 @@ How the digital build reads the places where the Rulebook (Nov 23, 2026) is ambi
 12. **Unpaid wages:** discounts (Mess Hall, Shrine of the Saint) come off the total. A departing mercenary's equipment goes back to the item deck. Fame can go below 0.
 
 **Conflicts**
-13. **Retreat offers** run as: the loser offers, then the winner accepts, declines or counters, then the loser accepts, re-offers or gives up. In an auction, if the winner backs off, the runner-up wins at its own bid. If a payment leaves someone unable to cover a later winning bid, that bid is void.
+13. **Sealed Vickrey auctions (Nov 28).** Every auction (Round 1 hiring and later mercenaries and locations) is sealed second-price: the highest bid wins and pays the second-highest bid on that card, or the minimum bid when it is the only bid. Ties: lower fame wins, then fewer mercenaries, then the player who is not first (the priority token holder loses). Bots offer 4 of their most plentiful material (wood, stone or metal) when they have 6+, accept any offer worth 4+ in total, and never counter.
+    **Retreat offers** run as: the loser offers, then the winner accepts, declines or counters, then the loser accepts, re-offers or gives up. In an auction, if the winner backs off, the runner-up wins at its own bid (the same price the winner would have paid), and its gold offer is capped so it can still pay that bid. If a payment leaves someone unable to cover a later winning bid, that bid is void.
 14. When an attack qualifies, the attacker must conquer one location; it can't decline.
 15. **Contested contract quests** are also decided by total Power.
 16. **Royal Armory** (kept quest, "Your garrison: +2 Power") applies even with no mercenary on Defend.

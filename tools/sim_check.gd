@@ -7,7 +7,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var fails := 0
-	fails += _rules_checks()
+	fails += await _rules_checks()
 	for s in range(1, 41):
 		var g := Game.new()
 		g.setup(["A", "B"], [true, true], s)
@@ -62,6 +62,23 @@ func _rules_checks() -> int:
 	f += _check(g.tie_winner([0, 1]) == 0, "tie: less fame wins")
 	g.players[1].fame = 0
 	f += _check(g.tie_winner([0, 1]) == g.priority, "tie: priority holder")
+	# sealed Vickrey auctions: winner pays the second bid; ties: less fame, fewer mercs, not the first player
+	var va: Dictionary = await g.auction("x", {0: 9, 1: 6}, 4)
+	f += _check(va.w == 0 and va.price == 6, "vickrey: 9 beats 6 and pays 6, got %s" % va)
+	va = await g.auction("x", {1: 7}, 4)
+	f += _check(va.w == 1 and va.price == 4, "vickrey alone pays the minimum, got %s" % va)
+	g.players[0].fame = 2
+	f += _check(g.auction_rank({0: 5, 1: 5})[0] == 1, "auction tie: less fame wins")
+	g.players[0].fame = 0
+	f += _check(g.auction_rank({0: 5, 1: 5})[0] == 0, "auction tie: fewer mercs wins")
+	var pm: Array = g.players[0].mercs
+	g.players[0].mercs = g.players[1].mercs.duplicate()
+	f += _check(g.auction_rank({0: 5, 1: 5})[0] != g.priority, "auction tie: first player loses")
+	g.players[0].mercs = pm
+	g.players[1].wood = 6
+	g.players[0].wood = 0
+	va = await g.auction("x", {0: 9, 1: 6}, 4)
+	f += _check(va.w == 1 and va.price == 6 and g.players[0].wood == 4, "bot buy-out: runner-up wins at its own bid, got %s" % va)
 	# defense with wall and ward stone
 	g.players[1].locs.append({"id": "quarry", "level": 1, "wall": "stone"})
 	var lid := "quarry"

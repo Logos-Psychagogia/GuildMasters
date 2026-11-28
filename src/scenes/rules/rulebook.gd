@@ -211,7 +211,7 @@ func _s1() -> void:
 	_p("Two players, hot-seat on one computer (or one player against the bot). Each player leads a guild, dealt at random:")
 	_cards(Cards.GUILDS.keys().map(func(k): return _guild(k)))
 	_p("The table has three rows, each with one card per player and refilled at every Dawn: [b]Mercenaries[/b] for hire, [b]Locations[/b] for sale and [b]Quests[/b]. Cards show the rounds they are available in; when that time is over they leave the game.")
-	_p("One player starts with the [b]priority token[/b]. It passes to the next player every round. Whoever holds it acts first and wins ties that are still tied after fame (lower fame wins those first).")
+	_p("One player starts with the [b]priority token[/b]. It passes to the next player every round. Whoever holds it acts first and wins ties that are still tied after fame (lower fame wins those first), except in auctions, where it loses them.")
 
 func _s2() -> void:
 	_p("Each round has five phases:")
@@ -221,7 +221,7 @@ func _s2() -> void:
 		["attack", "3. Noon", "Orders are revealed and resolved in this order: [b]attacks[/b], then [b]quests[/b], then [b]auctions[/b]."],
 		["fame", "4. Evening", "Conquered and bought locations change owner. Completed quests pay their rewards."],
 		["night", "5. Night", "Build (upgrades, walls, buildings, equipment), then Production (Work, Activate, income), then Wages."]])
-	_p("[b]Round 1 is special:[/b] there are no orders. Each player secretly bids on exactly one mercenary (at least its cost). Winners hire; losers bid again until everyone has one mercenary.")
+	_p("[b]Round 1 is special:[/b] there are no orders. Each player secretly bids on exactly one mercenary (at least its cost). Highest bid hires and pays the second-highest bid; losers bid again until everyone has one mercenary.")
 
 func _s3() -> void:
 	_p("In the Morning click one of your mercenaries, then choose its order (and click its target). A mercenary with no order defends.")
@@ -294,8 +294,8 @@ func _s7() -> void:
 
 func _s8() -> void:
 	_p("In the Morning click a mercenary or location in a row to bid on it. Bids are secret and at least the card's minimum (the Golden Ledger bids %d less on locations). Your bids together may not exceed your gold." % Cards.GUILDS.get("GL", {}).get("loc_discount", 0))
-	_p("At Noon each card goes to the highest bid, who pays it. Ties: lower fame, then the priority token.")
-	_p("[b]Retreat offers.[/b] Whenever you lose an auction, a contested quest or a location to an attack, you may offer the winner resources to back off. The winner accepts (and you win instead), declines, or counters with a price of their own. You may answer a counter with a new offer.")
+	_p("[b]Sealed second-price auctions.[/b] At Noon each card goes to the highest bid, who pays the [b]second-highest[/b] bid on that card (just the minimum bid if nobody else bid). Example: you bid 9, your rival bids 6: you win and pay 6. Ties: lower fame wins, then fewer mercenaries, then the player who is not first (the priority token holder loses the tie).")
+	_p("[b]Retreat offers.[/b] Whenever you lose an auction, a contested quest or a location to an attack, you may offer the winner resources to back off. The winner accepts (and you win instead), declines, or counters with a price of their own. You may answer a counter with a new offer. In an auction, if the winner drops out you get the card and pay your own bid, and you must keep enough gold for it.")
 
 func _s9() -> void:
 	_rows([

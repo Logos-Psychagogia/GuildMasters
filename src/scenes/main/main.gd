@@ -1024,7 +1024,7 @@ func _bid_popup(key: String) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	pp.add_child(v)
-	var info := _rich("%s [b]Bid on %s[/b]\nMinimum %d %s. You have %d %s%s." % [ii("bid"), g.bid_name(key), mn, ii("gold"), p.gold, ii("gold"),
+	var info := _rich("%s [b]Bid on %s[/b]\nMinimum %d %s. You have %d %s%s.\nSealed: if you win you pay the second-highest bid." % [ii("bid"), g.bid_name(key), mn, ii("gold"), p.gold, ii("gold"),
 		"" if others == 0 else ", %d already bid elsewhere" % others], 360, 16)
 	v.add_child(info)
 	if key.begins_with("L") and _conquerable(key.substr(1)):

@@ -552,16 +552,27 @@ func pick(pi: int, prompt: String, options: Array, none_label := "") -> int:
 
 ## Retreat offer: the loser may offer resources to the winner to back off.
 ## Returns true when the winner backs off (and is then treated as the loser).
-func retreat(loser: int, win: int, what: String) -> bool:
+## keep_gold: gold the loser must keep (an auction runner-up still has to pay its own bid).
+## Bots: offer 4 of their most plentiful material when they have 6+, accept any offer worth 4+, never counter.
+func retreat(loser: int, win: int, what: String, keep_gold := 0) -> bool:
 	var fields := []
 	for r in RES:
-		fields.append({"key": r, "label": r.capitalize(), "min": 0, "max": players[loser][r]})
-	var offer = await ask(loser, "amounts", "%s, you lost %s against %s. Make a retreat offer so they back off?" % [players[loser].name, what, players[win].name],
+		var mx: int = players[loser][r] - (keep_gold if r == "gold" else 0)
+		fields.append({"key": r, "label": r.capitalize(), "min": 0, "max": max(0, mx)})
+	var offer
+	if bots[loser]:
+		var top := "wood"
+		for r in ["stone", "metal"]:
+			if players[loser][r] > players[loser][top]:
+				top = r
+		offer = {top: 4} if players[loser][top] >= 6 else null
+	else:
+		offer = await ask(loser, "amounts", "%s, you lost %s against %s. Make a retreat offer so they back off?" % [players[loser].name, what, players[win].name],
 		{"fields": fields, "can_cancel": true, "cancel_label": "No offer", "ok_label": "Offer"})
 	for _i in 6:
 		if offer == null or _total(offer) == 0:
 			return false
-		var r: int = await ask(win, "pick", "%s, %s offers you %s to back off from %s." % [players[win].name, players[loser].name, cost_str(offer), what],
+		var r: int = (0 if _total(offer) >= 4 else 1) if bots[win] else await ask(win, "pick", "%s, %s offers you %s to back off from %s." % [players[win].name, players[loser].name, cost_str(offer), what],
 			{"options": ["Accept (back off)", "Decline (keep the win)", "Counter-offer"]})
 		if r == 0:
 			_transfer(loser, win, offer)
@@ -573,7 +584,7 @@ func retreat(loser: int, win: int, what: String) -> bool:
 			{"fields": fields, "can_cancel": true, "cancel_label": "Decline instead", "ok_label": "Counter"})
 		if counter == null:
 			return false
-		var r2: int = await ask(loser, "pick", "%s, %s counters: they want %s to back off from %s." % [players[loser].name, players[win].name, cost_str(counter), what],
+		var r2: int = 2 if bots[loser] else await ask(loser, "pick", "%s, %s counters: they want %s to back off from %s." % [players[loser].name, players[win].name, cost_str(counter), what],
 			{"options": ["Accept counter", "Make a new offer", "Give up"]})
 		if r2 == 0:
 			_transfer(loser, win, counter)
@@ -805,7 +816,7 @@ func first_hire() -> void:
 	while not waiting.is_empty() and not merc_row.is_empty():
 		var round_bids := {}   # uid -> {pi: amount}
 		for pi in waiting:
-			var ans = await ask(pi, "first_bid", "Round 1 — %s: bid on exactly one mercenary (secret). Minimum bid = its cost." % players[pi].name,
+			var ans = await ask(pi, "first_bid", "Round 1 — %s: bid on exactly one mercenary (secret). Minimum bid = its cost. Highest bid wins and pays the second-highest bid." % players[pi].name,
 				{"mercs": merc_row.map(func(m): return m.uid)})
 			var m := row_merc(int(ans.get("uid", -1)))
 			if m.is_empty():
@@ -816,8 +827,9 @@ func first_hire() -> void:
 			round_bids[m.uid][pi] = amt
 		for uid in round_bids:
 			var m := row_merc(uid)
-			var w: int = await auction_winner(mname(m), round_bids[uid])
-			var price: int = min(round_bids[uid][w], players[w].gold)
+			var res: Dictionary = await auction(mname(m), round_bids[uid], Cards.MERCS[m.id].bid)
+			var w: int = res.w
+			var price: int = min(res.price, players[w].gold)
 			players[w].gold -= price
 			hire(w, m)
 			waiting.erase(w)
@@ -1095,15 +1107,32 @@ func attempt_quest(pi: int, q: String, group: Array) -> void:
 	else:
 		note("%s fails %s (%s)." % [players[pi].name, qname(q), ", ".join(why)])
 
-func auction_winner(what: String, bidders: Dictionary) -> int:
-	var w := best(bidders)
-	if bidders.size() > 1:
-		var rest := bidders.duplicate()
-		rest.erase(w)
-		var second := best(rest)
-		if await retreat(second, w, "the auction for " + what):
-			w = second
-	return w
+## Auction ties: lower fame wins, then fewer mercenaries, then whoever is latest after the priority token
+## (the first player loses ties).
+func auction_rank(bidders: Dictionary) -> Array:
+	var l := bidders.keys()
+	l.sort_custom(func(a, b):
+		if bidders[a] != bidders[b]:
+			return bidders[a] > bidders[b]
+		if players[a].fame != players[b].fame:
+			return players[a].fame < players[b].fame
+		if players[a].mercs.size() != players[b].mercs.size():
+			return players[a].mercs.size() < players[b].mercs.size()
+		return prio_rank(a) > prio_rank(b))
+	return l
+
+## Sealed Vickrey auction: the highest bid wins and pays the second-highest bid (the minimum bid when
+## alone). The runner-up may then make a retreat offer; if the winner backs off, the runner-up wins
+## and pays its own bid. Returns {"w": player, "price": gold}.
+func auction(what: String, bidders: Dictionary, min_bid: int) -> Dictionary:
+	var r := auction_rank(bidders)
+	var w: int = r[0]
+	if r.size() == 1:
+		return {"w": w, "price": min_bid}
+	var second: int = r[1]
+	if await retreat(second, w, "the auction for " + what, bidders[second]):
+		return {"w": second, "price": bidders[second]}
+	return {"w": w, "price": bidders[second]}
 
 func resolve_auctions() -> void:
 	var keys := []
@@ -1122,8 +1151,9 @@ func resolve_auctions() -> void:
 		if k.begins_with("L") and k.substr(1) in cancelled_locs:
 			note("Bids on %s are cancelled: it was conquered." % what)
 			continue
-		var w: int = await auction_winner(what, bidders)
-		var price: int = max(0, bidders[w] - (1 if has_relic(w, "merchants_seal") else 0))
+		var res: Dictionary = await auction(what, bidders, bid_min(k, auction_rank(bidders)[0]))
+		var w: int = res.w
+		var price: int = max(0, res.price - (1 if has_relic(w, "merchants_seal") else 0))
 		if players[w].gold < price:
 			note("%s can no longer pay %d for %s; the bid is void." % [players[w].name, price, what])
 			continue
