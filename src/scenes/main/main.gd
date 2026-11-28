@@ -521,6 +521,7 @@ func _show_setup() -> void:
 	mode = ""
 	net = null
 	me = -1
+	guest_started = false
 	_clear(bar)
 	top.text = "[b]GuildMasters[/b]: hot-seat playtest build"
 	if Online.available():
@@ -1268,6 +1269,7 @@ func _build_request(r: Dictionary) -> void:
 var my_name := ""
 var room_code := ""
 var waiting_guest := false   # host: the pending request is the guest's
+var guest_started := false   # guest: the host answered our hello
 
 func _online_setup_row() -> void:
 	bar.add_child(_header("Play online with a friend, each on their own computer"))
@@ -1330,21 +1332,15 @@ func _on_net_status(s: String) -> void:
 			row.add_child(_btn("Cancel", _show_setup))
 			row.add_child(done)
 	elif s == "connected":
-		if not net.is_host:
-			net.send({"t": "hello", "name": my_name})
-	elif s == "closed":
 		if net.is_host:
-			log_box.append_text("\n[color=#ff8a80][b]Your friend is disconnected. They can rejoin with room code %s.[/b][/color]\n" % room_code)
+			if g != null:   # back after a dropped connection: send the whole board again
+				_resend_all()
+		elif guest_started:
+			net.send({"t": "hello", "name": my_name})
 		else:
-			mode = ""
-			targeting = {}
-			team = {}
-			_clear(bar)
-			bar.add_child(_rich("[color=#ff8a80][b]Connection to the host lost.[/b][/color] The game goes on as long as the host keeps their page open.", 0, 17))
-			bar.add_child(_btn("Rejoin room %s" % room_code, func():
-				_clear(bar)
-				bar.add_child(_rich("Rejoining…"))
-				net.join(room_code)))
+			_hello_loop()
+	elif s == "closed":
+		log_box.append_text("\n[color=#ff8a80][b]Connection lost. Reconnecting…[/b][/color]\n")
 	elif s.begins_with("error:"):
 		_clear(bar)
 		bar.add_child(_rich("[color=#ff8a80][b]Online play problem:[/b][/color] %s" % _esc(s.substr(6)), 0, 17))
@@ -1355,14 +1351,12 @@ func _on_net(d: Dictionary) -> void:
 		match d.get("t", ""):
 			"hello":
 				var guest := str(d.get("name", "Guest")).strip_edges().substr(0, 24)
-				net.send({"t": "start", "edits": Cards.current_edits(), "me": 1})
-				log_sent = 0
 				if g == null:
+					net.send({"t": "start", "edits": Cards.current_edits(), "me": 1})
+					log_sent = 0
 					_new_game([my_name, guest if guest != "" else "Guest"], [false, false], 0)
-				else:   # the guest rejoined: send everything again
-					_sync()
-					if not g.pending.is_empty():
-						net.send({"t": "req", "r": g.pending})
+				else:   # the guest rejoined or said hello twice: send everything again
+					_resend_all()
 			"answer":
 				if waiting_guest and not g.pending.is_empty():
 					waiting_guest = false
@@ -1380,6 +1374,7 @@ func _on_net(d: Dictionary) -> void:
 		return
 	match d.get("t", ""):
 		"start":
+			guest_started = true
 			if d.get("edits") is Dictionary:
 				Cards.apply_edits(d.edits)
 				_init_format()
@@ -1404,6 +1399,25 @@ func _on_net(d: Dictionary) -> void:
 			if g != null and d.get("r") is Dictionary:
 				_on_need(d.r)
 
+## Guest: say hello until the host answers (the host may open the room after we join).
+func _hello_loop() -> void:
+	var tries := 0
+	while net and not net.is_host and not guest_started:
+		net.send({"t": "hello", "name": my_name})
+		tries += 1
+		if tries == 6 and g == null:
+			_clear(bar)
+			bar.add_child(_rich("Still looking for room [b]%s[/b]… Check that the code is right and that your friend's page shows it. This keeps trying." % _esc(room_code), 0, 17))
+			bar.add_child(_btn("Back", _show_setup))
+		await get_tree().create_timer(3.0).timeout
+
+## Host: the whole board, the log and the open request, for a guest that (re)joined.
+func _resend_all() -> void:
+	net.send({"t": "start", "edits": Cards.current_edits(), "me": 1 - me})
+	log_sent = 0
+	_sync()
+	if not g.pending.is_empty():
+		net.send({"t": "req", "r": g.pending})
 ## Shown while the other player decides.
 func _waiting(r: Dictionary) -> void:
 	mode = ""

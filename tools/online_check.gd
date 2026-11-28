@@ -76,6 +76,8 @@ func _process(_d: float) -> bool:
 		host._go_online("Ann", "")
 	if frames == 6:
 		guest._go_online("Bob", "tests")
+	if frames == 1500 or frames == 3000:   # a dropped and restored connection, on either side, resyncs the board
+		[guest, host][frames / 1500 - 1].net.status.emit("connected")
 	if frames % 4 != 0 or host.g == null or guest.g == null or guest.g.players.is_empty():
 		return frames > 400 and host.g == null and _done("never started")
 	var g: Game = host.g
