@@ -32,7 +32,7 @@ The web build adds **Play online with a friend** to the start screen. One player
 **Host a game**, gets a 5-letter room code and sends it to the friend; the friend opens the same link, types
 a name and the code and presses **Join**. Each player only sees and answers their own decisions, Morning
 orders and bids stay secret until both have confirmed, and the game runs in the host's browser, so the host
-must keep the page open (a guest who drops can press **Rejoin**). Moves travel through free public relay servers (MQTT over secure websockets), so it works on any
+must keep the page open (a dropped connection reconnects by itself). Moves travel through free public relay servers (MQTT over secure websockets), so it works on any
 network, including mobile data.
 
 To rebuild it: `godot --headless --export-release Web build/web/index.html`, then `cp web/*.js build/web/`,
