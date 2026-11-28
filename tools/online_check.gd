@@ -21,6 +21,8 @@ var frames := 0
 var fails := 0
 var acted := [0, 0]
 var both_sealing := 0   # ticks where host and guest were placing secret bids at the same time
+var both_building := 0  # ticks where both were planning a secret Build at the same time
+var planned := 0        # ticks where the host had planned builds that the real game (and so the guest) can't see yet
 
 func _initialize() -> void:
 	var scene := load("res://src/scenes/main/main.tscn")
@@ -81,18 +83,23 @@ func _process(_d: float) -> bool:
 		[guest, host][frames / 1500 - 1].net.status.emit("connected")
 	if frames % 4 != 0 or host.g == null or guest.g == null or guest.g.players.is_empty():
 		return frames > 400 and host.g == null and _done("never started")
-	var g: Game = host.g
+	var g: Game = host._real()
 	if g.round_num > 8 or g.game_over or frames > 60000:
 		var same: bool = var_to_str(g.players) == var_to_str(guest.g.players) and g.merc_row == guest.g.merc_row and g.log_lines == guest.g.log_lines
 		check(same, "guest board differs from host board")
 		check(guest.g.players[1].name == "Bob" and g.players[0].name == "Ann", "names")
 		check(acted[0] > 5 and acted[1] > 5, "both sides acted %s" % [acted])
 		check(both_sealing > 0, "online secret bids were never simultaneous")
+		check(both_building > 0, "online Build was never simultaneous")
+		check(planned > 0, "the host never planned a secret build")
 		check(g.round_num > 8 or g.game_over, "reached round %d only" % g.round_num)
+		print("host log lines with Ann building: ", g.log_lines.filter(func(l): return l.begins_with("Ann builds") or l.begins_with("Ann upgrades") or l.begins_with("Ann raises")).size())
 		print("guest log lines with Bob building: ", g.log_lines.filter(func(l): return l.begins_with("Bob builds") or l.begins_with("Bob upgrades")).size())
-		return _done("round %d, phase %s, actions host %d guest %d, simultaneous bid ticks %d" % [g.round_num, g.phase, acted[0], acted[1], both_sealing])
+		return _done("round %d, phase %s, actions host %d guest %d, simultaneous bid ticks %d, build ticks %d, planned %d" % [g.round_num, g.phase, acted[0], acted[1], both_sealing, both_building, planned])
 	if host.mode in ["morning", "first_bid"] and guest.mode in ["morning", "first_bid"]:
 		both_sealing += 1
+	if host.mode == "build" and guest.mode == "build":
+		both_building += 1
 	for i in 2:
 		var ui: Control = [host, guest][i]
 		if ui.mode != "":
@@ -154,4 +161,7 @@ func _drive(main: Control) -> void:
 			if frames % 8 == 0:
 				main._on_card({"k": "guild", "pi": main.mode_pi})
 				_menu_pick_first_enabled(main)
+				if main == host and not host.plan.is_empty():
+					planned += 1
+					check(var_to_str(host.plan_real.players) != var_to_str(host.g.players), "a planned build reached the real game before both were done")
 			_press(main.bar, "Done building")

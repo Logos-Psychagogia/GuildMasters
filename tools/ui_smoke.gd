@@ -1,7 +1,7 @@
 extends SceneTree
 ## UI smoke test: opens the main scene, starts a hot-seat game and plays through it by
 ## clicking cards and popup menus like a person would, for several rounds.
-## Run: godot --headless --path . --script res://tools/ui_smoke.gd
+## Run: godot --headless --path . --script res://tools/ui_smoke.gd (GM_HOTSEAT=1: two humans)
 
 var main: Control
 var frames := 0
@@ -48,7 +48,8 @@ func _process(_d: float) -> bool:
 		return false
 	var g: Game = main.g
 	if g != null and (g.round_num > 8 or g.game_over):
-		print("UI smoke reached round %d, phase %s, quest teams sent %d" % [g.round_num, g.phase, quests_sent])
+		print("UI smoke reached round %d, phase %s, quest teams sent %d, build log lines %d" % [g.round_num, g.phase, quests_sent,
+			g.log_lines.filter(func(l): return " builds " in l or " upgrades " in l or " raises " in l).size()])
 		return true
 	if frames > 40000 or (frames > 50 and main.get_script() == null):
 		print("UI smoke timeout")
@@ -57,7 +58,10 @@ func _process(_d: float) -> bool:
 		main.cover_btn.pressed.emit()
 		return false
 	if g == null:
-		_press(main.bar, "Start game")
+		if OS.get_environment("GM_HOTSEAT") != "":   # two humans on one screen: secret turns behind the cover
+			main._new_game(["Ann", "Bob"], [false, false], 7)
+		else:
+			_press(main.bar, "Start game")
 		return false
 	match main.mode:
 		"first_bid":

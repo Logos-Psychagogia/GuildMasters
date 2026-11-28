@@ -23,7 +23,7 @@ From a terminal you can also run: `godot --path Guild-Masters`.
 - **Space** presses the main button of the step: confirm orders and bids, confirm the team, confirm the bid, done building, or "I'm ready".
 - **The bot** plans each turn: the smallest team that completes the most valuable quest, a conquest when a small group is strong enough, a defender when it owns locations, the most productive Work or Activate for everyone else, value bids that keep gold for wages, and production buildings.
 - **Night** runs: XP from card effects (there is no automatic nightly XP), then your **Build** step, then Production, then Wages (if you can't pay everyone, you pick who stays).
-- **Build:** click your locations to upgrade them or build walls, click your guild panel to raise the guild a level (10 / 20 gold: up to 5 / 7 mercenaries, stronger guild ability) or construct guild buildings, and click a mercenary to equip or unequip items. Press **Done building** when you're finished.
+- **Build:** click your locations to upgrade them or build walls, click your guild panel to raise the guild a level (10 / 20 gold: up to 5 / 7 mercenaries, stronger guild ability) or construct guild buildings, and click a mercenary to equip or unequip items. Press **Done building** when you're finished. With two human players the Build is secret too: you plan on your own copy of the board, and everyone's builds happen together, in turn order, once all players are done.
 - The game ends after the Night in which one legendary quest per player has been completed, and final scoring is shown. **End game now & score** (top right) stops a playtest early and applies final scoring.
 
 ## Play online (web version)
@@ -31,7 +31,7 @@ From a terminal you can also run: `godot --path Guild-Masters`.
 The web build adds **Play online with a friend** to the start screen. One player types a name and presses
 **Host a game**, gets a 5-letter room code and sends it to the friend; the friend opens the same link, types
 a name and the code and presses **Join**. Each player only sees and answers their own decisions. Morning
-orders and bids (and the Round 1 hire bid) are made by both players at the same time, each on their own screen, and stay
+orders and bids, the Round 1 hire bid and the Night Build are made by both players at the same time, each on their own screen, and stay
 secret until both have confirmed ("waiting for your opponent" shows after you confirm), and the game runs in the host's browser, so the host
 must keep the page open (a dropped connection reconnects by itself). Moves travel through free public relay servers (MQTT over secure websockets), so it works on any
 network, including mobile data.

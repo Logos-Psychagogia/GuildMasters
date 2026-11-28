@@ -18,6 +18,7 @@ These replace the rulebook and the printed cards in this build:
 - **Walls:** one wall per location. Building a stronger wall replaces the current one. Conquest removes the wall, and the new owner may build one again.
 - **Pass:** in Morning a player may pass, giving no orders and placing no bids. Passing mercenaries do nothing that day and are not in the garrison.
 - **Night order:** XP and moving equipment, then Build, then Production as the last thing in the day, then Wages, then Reset.
+- **Secret Build (Nov 28).** With two human players the Build is secret and simultaneous, like the Morning: each plans alone, then all plans are carried out in turn order. A planned action that is no longer possible then (it can only depend on the other player through shared fame tiles) is skipped.
 - **Unpaid wages:** if you can't pay every wage after production, you choose which mercenaries to pay and keep. The others leave the game, and you lose 1 fame per level of each one.
 - **No XP at Night.** Mercenaries (hired or in the row) no longer gain 1 XP each Night.
 - **Quests give XP and more fame.** Every regular quest gives 1 more fame than printed. Legendary quests stay at 10 fame.

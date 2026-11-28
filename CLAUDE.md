@@ -43,8 +43,10 @@ design PDFs (rulebook, cards, player aid, tokens) live one folder up.
   sends the guest a state snapshot (`Online.SYNC` vars + new log lines) on every `changed`, plus every
   request; the guest answers its own requests and sends Build actions (`_act()` in main.gd), which the host
   runs. If you add a Game var the board shows, add it to `Online.SYNC`. Secret requests
-  (`morning`, `first_bid`) go through `Game.ask_secret()`: online (`g.simultaneous`) both humans get theirs at once
-  (`Game.secret`, answered with `provide_secret`); hot-seat asks them one after another. `tools/online_check.gd` links a host
+  (`morning`, `first_bid`, and `build` when two humans play) go through `Game.ask_secret()`: online (`g.simultaneous`) both humans get theirs at once
+  (`Game.secret`, answered with `provide_secret`); hot-seat asks them one after another. A sealed `build` (`req.sealed`) is planned on a
+  scratch copy of the board (`plan_real` holds the real game, `_real()` in main.gd), answered with the list of
+  [fn, args], and the engine runs every plan in turn order afterwards. `tools/online_check.gd` links a host
   and a guest UI in one process and plays 8 rounds. Web export: preset "Web" in `export_presets.cfg`
   (no threads, so plain static hosting works), then copy `web/*.js` next to `index.html`.
   Before exporting, write `git rev-parse --short HEAD > build_commit.txt` (gitignored): main.gd's `_add_version_label()`

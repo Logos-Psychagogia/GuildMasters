@@ -101,4 +101,6 @@ static func sanitize(req: Dictionary, a):
 			return {"orders": orders, "bids": bids}
 		"first_bid":
 			return a if a is Dictionary else {}
+		"build":
+			return a if a is Array else []
 	return null

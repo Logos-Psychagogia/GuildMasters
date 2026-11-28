@@ -1393,8 +1393,18 @@ func night() -> void:
 			fire(pi, m, "garrison", garrison(pi))
 	changed.emit()
 	phase = "Build"
+	# With two or more humans the Build is secret: each plans on a copy of the board (main.gd) and
+	# answers with its list of [fn, args]; the plans are carried out here, in turn order, once all are in.
+	var sealed := order().filter(func(pi): return not bots[pi]).size() > 1
+	var plans := await ask_secret(order(), "build", func(pi): return "%s: move equipment, upgrade locations, build buildings and walls." % players[pi].name, {"sealed": sealed})
 	for pi in order():
-		await ask(pi, "build", "%s: move equipment, upgrade locations, build buildings and walls." % players[pi].name)
+		if sealed and plans[pi] is Array:
+			for a in plans[pi]:
+				if a is Array and a.size() == 2 and a[0] in Online.BUILD_FNS and a[1] is Array and not a[1].is_empty():
+					var args: Array = a[1].duplicate()
+					args[0] = pi
+					callv(a[0], args)
+	changed.emit()
 	await process_tiles()
 	phase = "Production"
 	changed.emit()

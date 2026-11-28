@@ -301,7 +301,7 @@ func _s8() -> void:
 
 func _s9() -> void:
 	_rows([
-		["build", "Build", "Each player in turn: raise the guild a level, upgrade locations, build walls and buildings, move equipment. Buildings produce from the next Night."],
+		["build", "Build", "In secret, like the Morning (online both at once, in hot-seat behind the cover): raise the guild a level, upgrade locations, build walls and buildings, move equipment. Everyone's builds happen together, in turn order, once all players are done. Buildings produce from the next Night."],
 		["work", "Production", "Working mercenaries produce, Activate abilities happen, then income: your guild's gold, buildings, Night: abilities of defending mercenaries, kept bonuses and fame tiles."],
 		["gold", "Wages", "Pay 1 gold per level of each mercenary. If you can't pay everyone you choose who stays; the rest leave the game and you lose 1 fame per level of each."]])
 	_p("[b]Buildings[/b] (build as many as you like):")

@@ -18,6 +18,8 @@ const DIM := Color(0.38, 0.38, 0.40)
 const C_ITEM := Color("8a5a2b")
 
 var g: Game
+var plan_real: Game = null   # secret Build: the real game while `g` is a scratch copy the player plans on
+var plan := []               # secret Build: the [fn, args] actions planned on the copy
 var top: RichTextLabel
 var market: VBoxContainer
 var guild_box: VBoxContainer
@@ -86,7 +88,8 @@ func _ready() -> void:
 	end_btn.pressed.connect(func():
 		if net and not net.is_host:
 			net.send({"t": "end"})
-		elif g and not g.game_over:
+		elif g and not _real().game_over:
+			_end_plan()
 			g.end_game()
 			_show_game_over())
 	topbar.add_child(_btn("Rules", _open_rules, false, "quest"))
@@ -1170,18 +1173,28 @@ func _equip_actions(uid: int) -> Array:
 
 # ------------------------------------------------------------------ requests from the engine
 
+func _end_plan() -> void:
+	if plan_real:
+		g = plan_real
+		plan_real = null
+
 func _humans() -> int:
 	return g.bots.count(false)
 
+## The game the engine runs (or the guest mirrors), even while a secret Build is planned on a copy.
+func _real() -> Game:
+	return plan_real if plan_real else g
+
 func _on_need(r: Dictionary) -> void:
 	var pi: int = r.player
-	if net and net.is_host and g.secret.has(pi) and pi != me:   # simultaneous secret request: the guest's own
+	if net and net.is_host and _real().secret.has(pi) and pi != me:   # simultaneous secret request: the guest's own
 		_sync()
 		net.send({"t": "req", "r": r})
 		return
 	mode = ""
 	targeting = {}
 	_clear(bar)
+	_end_plan()
 	_refresh()
 	if net and net.is_host and g.secret.has(pi):
 		_begin(r)
@@ -1196,8 +1209,8 @@ func _on_need(r: Dictionary) -> void:
 		else:
 			_waiting(r)
 		return
-	if r.kind in ["morning", "first_bid"] and _humans() > 1:
-		cover_label.text = "Pass the device to %s\n(secret: %s)" % [g.players[pi].name, "Morning orders and bids" if r.kind == "morning" else "first hire bid"]
+	if r.kind in ["morning", "first_bid", "build"] and _humans() > 1:
+		cover_label.text = "Pass the device to %s\n(secret: %s)" % [g.players[pi].name, {"morning": "Morning orders and bids", "first_bid": "first hire bid", "build": "Build"}[r.kind]]
 		cover.visible = true
 		for c in cover_btn.pressed.get_connections():
 			cover_btn.pressed.disconnect(c.callable)
@@ -1214,6 +1227,11 @@ func _begin(r: Dictionary) -> void:
 		view_pi = r.player   # your own team, where your orders and builds happen
 	draft_bids = {}
 	draft_orders = {}
+	if r.kind == "build" and r.get("sealed", false):   # plan on a copy; the engine builds once everyone is done
+		plan_real = g
+		plan = []
+		g = Game.new()
+		Online.apply(g, Online.snapshot(plan_real, 0).duplicate(true))
 	match r.kind:
 		"morning":
 			mode = "morning"
@@ -1234,14 +1252,18 @@ func _answer(a) -> void:
 	team = {}
 	primary_btn = null
 	_clear(bar)
-	var sealed: bool = net != null and req.get("kind", "") in ["morning", "first_bid"]
+	if plan_real:
+		a = plan
+		_end_plan()
+		_refresh()
+	var sealed: bool = net != null and req.get("kind", "") in ["morning", "first_bid", "build"]
 	if net and not net.is_host:
 		net.send({"t": "answer", "a": a})
-		bar.add_child(_rich("[i]Your bids are sealed. Waiting for your opponent…[/i]" if sealed else "[i]Sent. Waiting for the game to go on…[/i]"))
+		bar.add_child(_rich("[i]Sealed. Waiting for your opponent…[/i]" if sealed else "[i]Sent. Waiting for the game to go on…[/i]"))
 		return
 	if g.secret.has(me):
 		if g.secret.size() > 1:
-			bar.add_child(_rich("[i]Your bids are sealed. Waiting for your opponent…[/i]"))
+			bar.add_child(_rich("[i]Sealed. Waiting for your opponent…[/i]"))
 		g.call_deferred("provide_secret", me, a)
 		return
 	g.call_deferred("provide", a)
@@ -1450,8 +1472,9 @@ func _on_net(d: Dictionary) -> void:
 				else:   # the guest rejoined or said hello twice: send everything again
 					_resend_all()
 			"answer":
-				if g.secret.has(1 - me):
-					g.call_deferred("provide_secret", 1 - me, Online.sanitize(g.secret[1 - me], d.get("a")))
+				var rg := _real()
+				if rg.secret.has(1 - me):
+					rg.call_deferred("provide_secret", 1 - me, Online.sanitize(rg.secret[1 - me], d.get("a")))
 				elif waiting_guest and not g.pending.is_empty():
 					waiting_guest = false
 					g.call_deferred("provide", Online.sanitize(g.pending, d.get("a")))
@@ -1462,7 +1485,8 @@ func _on_net(d: Dictionary) -> void:
 					args[0] = 1 - me
 					g.callv(fn, args)
 			"end":
-				if g and not g.game_over:
+				if g and not _real().game_over:
+					_end_plan()
 					g.end_game()
 					_show_game_over()
 		return
@@ -1473,6 +1497,7 @@ func _on_net(d: Dictionary) -> void:
 				Cards.apply_edits(d.edits)
 				_init_format()
 			me = int(d.get("me", 1))
+			plan_real = null
 			g = Game.new()
 			log_box.clear()
 			_clear(bar)
@@ -1480,7 +1505,7 @@ func _on_net(d: Dictionary) -> void:
 		"state":
 			if g == null:
 				return
-			var fresh := Online.apply(g, d)
+			var fresh := Online.apply(_real(), d)
 			if int(d.get("log_from", 0)) == 0:
 				log_box.clear()
 			for l in fresh:
@@ -1510,10 +1535,11 @@ func _resend_all() -> void:
 	net.send({"t": "start", "edits": Cards.current_edits(), "me": 1 - me})
 	log_sent = 0
 	_sync()
-	if not g.pending.is_empty():
-		net.send({"t": "req", "r": g.pending})
-	if g.secret.has(1 - me):
-		net.send({"t": "req", "r": g.secret[1 - me]})
+	var rg := _real()
+	if not rg.pending.is_empty():
+		net.send({"t": "req", "r": rg.pending})
+	if rg.secret.has(1 - me):
+		net.send({"t": "req", "r": rg.secret[1 - me]})
 ## Shown while the other player decides.
 func _waiting(r: Dictionary) -> void:
 	mode = ""
@@ -1529,11 +1555,16 @@ func _waiting(r: Dictionary) -> void:
 func _sync() -> void:
 	sync_queued = false
 	if net and net.is_host and g:
-		net.send(Online.snapshot(g, log_sent))
-		log_sent = g.log_lines.size()
+		net.send(Online.snapshot(_real(), log_sent))
+		log_sent = _real().log_lines.size()
 
 ## Build actions: the host runs them; the guest sends them to the host.
 func _act(fn: String, args: Array) -> void:
+	if plan_real:   # secret Build: try it on the copy and remember it
+		if g.callv(fn, args):
+			plan.append([fn, args])
+		_refresh()
+		return
 	if net and not net.is_host:
 		net.send({"t": "act", "fn": fn, "args": args})
 	else:
