@@ -45,7 +45,7 @@ var mode_pi := -1
 var req := {}
 var draft_orders := {}
 var draft_bids := {}
-var targeting := {}   # {"uid": int, "t": "work"|"quest"|"attack"}
+var targeting := {}   # {"uid": int, "t": "quest"|"attack"} or {"t": "worker", "lid": location}
 var team := {}        # quest team picker: {"q": quest id, "sel": [uid, ...]}
 var primary_btn: Button   # what the Space bar presses
 
@@ -260,9 +260,12 @@ func fmt(t: String) -> String:
 		t = p[0].sub(t, p[1], true)
 	return t
 
+## Stat chips; zero stats are left out (a mercenary has one stat, equipment may add others).
 func chips(s: Array) -> String:
 	var out := ""
 	for i in 3:
+		if s[i] == 0:
+			continue
 		out += "[bgcolor=#%s][color=#ffffff][b] %s %d [/b][/color][/bgcolor] " % [STAT_COL[i], ii(["might", "skill", "intellect"][i], 16), s[i]]
 	return out
 
@@ -513,7 +516,7 @@ func _tooltip(meta: Dictionary) -> String:
 		return "Choose this target"
 	match mode:
 		"morning":
-			return "Give an order" if meta.k == "merc" else "Place or change a bid"
+			return {"merc": "Give an order", "loc": "Send a worker here", "rowloc": "Send a worker here or bid"}.get(meta.k, "Place or change a bid")
 		"first_bid":
 			return "Bid on this mercenary"
 		"build":
@@ -657,7 +660,7 @@ func _framed(c: Control, col: Color, alpha: float) -> PanelContainer:
 	return pc
 
 func _render_market() -> void:
-	market.add_child(_header("Legendary quests  (game ends when all are completed)"))
+	market.add_child(_header("Legendary quests  (game ends when %d are completed · deck %d)" % [g.n, g.legend_deck.size()]))
 	var f := _flow()
 	for q in g.legends:
 		f.add_child(_card({"k": "legend", "q": q}, g.qname(q), "", _quest_body(q), C_LEGEND, 252, "quests/" + q))
@@ -669,15 +672,25 @@ func _render_market() -> void:
 	for q in g.quest_row:
 		f.add_child(_card({"k": "quest", "q": q}, g.qname(q), "", _quest_body(q), C_QUEST, 252, "quests/" + q))
 	market.add_child(f)
-	market.add_child(_header("Locations for sale  (deck %d · discard %d)" % [g.loc_deck.size(), g.loc_discard.size()]))
+	market.add_child(_header("Locations  (dealt once, never restocked · click one to send a worker or bid)"))
 	f = _flow()
-	for l in g.loc_row:
+	for l in g.loc_order:
+		var o := g.owner_of(l)
+		if o >= 0:
+			var gid: String = g.players[o].guild
+			var own := "[img=22x22]res://assets/cards/guilds/%s.svg[/img] [b]%s[/b] [color=#aab](%s)[/color]\n" % [gid, _pname(o), Cards.GUILDS[gid].name]
+			f.add_child(_card({"k": "loc", "pi": o, "lid": l}, g.lname(l), "Lv " + roman(g.loc_level(l)), own + _loc_body(l, o), C_LOC, 252, "locs/" + l))
+			continue
+		if not l in g.loc_row:
+			continue
 		f.add_child(_card({"k": "rowloc", "lid": l}, g.lname(l), "%s %d" % [ii("gold", 20), g.bid_min("L" + l, mode_pi if mode == "morning" else -1)], _loc_body(l, -1) + ("\n[color=#ffd23f]%s [b]You can conquer this[/b][/color]" % ii("attack") if mode == "morning" and _conquerable(l) else ""), C_LOC, 252, "locs/" + l))
 	market.add_child(f)
-	market.add_child(_header("Mercenaries for hire  (deck %d)" % g.merc_deck.size()))
+	market.add_child(_header("Mercenaries for hire  (decks: Might %d · Skill %d · Intellect %d)" % g.merc_decks.map(func(d): return d.size())))
 	f = _flow()
+	var slots: Array = Game.merc_slots(g.n)
 	for m in g.merc_row:
-		f.add_child(_card({"k": "rowmerc", "uid": m.uid}, g.mname(m), "%s %d" % [ii("gold", 20), Cards.MERCS[m.id].bid], _merc_body(-1, m), C_MERC, 252, "mercs/" + m.id))
+		var sl: String = "Wild slot" if slots[m.get("slot", 0)] == 3 else Cards.STAT_NAMES[slots[m.get("slot", 0)]] + " slot"
+		f.add_child(_card({"k": "rowmerc", "uid": m.uid}, g.mname(m), "%s %d" % [ii("gold", 20), Cards.MERCS[m.id].bid], "[color=#aab]%s[/color]\n" % sl + _merc_body(-1, m), C_MERC, 252, "mercs/" + m.id))
 	market.add_child(f)
 	market.add_child(_header("Item deck (%d left)" % g.item_deck.size()))
 	market.add_child(_rich(fmt(", ".join(g.item_deck.map(func(it): return Cards.ITEMS[it].name))), 0, 14))
@@ -687,7 +700,9 @@ func _render_guild(pi: int) -> PanelContainer:
 	var p: Dictionary = g.players[pi]
 	var gd: Dictionary = Cards.GUILDS[p.guild]
 	var t := "%s\n" % res_table(pi)
-	t += fmt("Night: +%d gold base income. %s" % [gd.income + (3 if g.has_keep(pi, "kraken") else 0), gd.text])
+	var up := g.guild_up_cost(pi)
+	t += "[b]Level %s[/b] · " % roman(g.glevel(pi)) + fmt("mercenaries %d / %d%s\nNight: +%d gold base income. %s" % [p.mercs.size(), g.gval(pi, "size"),
+		"" if up < 0 else " · next level: %d gold (Build)" % up, gd.income + (8 if g.has_keep(pi, "kraken") else 0), Cards.guild_text(p.guild, g.glevel(pi))])
 	var b := []
 	for k in p.buildings:
 		b.append("%s ×%d" % [Cards.BUILDINGS[k].name, p.buildings[k]])
@@ -732,11 +747,6 @@ func _render_team(pi: int) -> void:
 		cards.append(_card({"k": "merc", "pi": pi, "uid": m.uid}, g.mname(m), "Lv " + roman(g.level(m)), _merc_body(pi, m), C_MERC, TEAM_W, "mercs/" + m.id))
 	guild_box.add_child(_header("Mercenaries (%d)%s" % [p.mercs.size(), "   ·   scroll sideways for more  →" if p.mercs.size() > 6 else ""]))
 	guild_box.add_child(_strip(cards, 2, "m%d" % pi) if not cards.is_empty() else _rich("[i]none[/i]"))
-	cards = []
-	for l in p.locs:
-		cards.append(_card({"k": "loc", "pi": pi, "lid": l.id}, g.lname(l.id), "Lv " + roman(l.level), _loc_body(l.id, pi), C_LOC, TEAM_W, "locs/" + l.id))
-	guild_box.add_child(_header("Locations (%d)%s" % [p.locs.size(), "   ·   scroll sideways for more  →" if p.locs.size() > 3 else ""]))
-	guild_box.add_child(_strip(cards, 1, "l%d" % pi) if not cards.is_empty() else _rich("[i]none[/i]"))
 
 ## Cards in a fixed number of rows (rows line up), scrolling sideways; keeps its scroll across refreshes.
 ## The mouse wheel still scrolls the board up and down; Shift+wheel or the scrollbar scrolls sideways.
@@ -857,13 +867,8 @@ func _interactive(meta: Dictionary) -> bool:
 		return k == "merc" and meta.pi == mode_pi
 	if not targeting.is_empty():
 		match targeting.t:
-			"work":
-				if k == "rowloc":
-					for uid in draft_orders:
-						var o: Dictionary = draft_orders[uid]
-						if uid != targeting.uid and o.get("t", "") == "work" and o.get("loc", "") == meta.lid:
-							return false   # 1 mercenary per player on an unowned location
-				return k in ["loc", "rowloc"]
+			"worker":
+				return k == "merc" and meta.pi == mode_pi and not g.find_merc(mode_pi, meta.uid).hired_today
 			"quest":
 				return k in ["quest", "legend"] and _quest_lit(meta.q)
 			"attack":
@@ -876,11 +881,13 @@ func _interactive(meta: Dictionary) -> bool:
 				return meta.pi == mode_pi
 			if k in ["quest", "legend"]:
 				return _quest_lit(meta.q)
+			if k in ["loc", "rowloc"] and _has_workers():
+				return true
 			if k == "rowloc" and _conquerable(meta.lid):
 				return true
 			if k in ["rowmerc", "rowloc"]:
 				var key: String = ("M%d" % meta.uid) if k == "rowmerc" else "L" + meta.lid
-				return draft_bids.has(key) or p.gold - _bids_total() >= g.bid_min(key, mode_pi)
+				return draft_bids.has(key) or (g.bid_min(key, mode_pi) >= 0 and p.gold - _bids_total() >= g.bid_min(key, mode_pi))
 		"first_bid":
 			if k == "rowmerc":
 				return p.gold >= g.bid_min("M%d" % meta.uid) or g.players[mode_pi].gold > 0
@@ -888,12 +895,24 @@ func _interactive(meta: Dictionary) -> bool:
 			if k == "loc" and meta.pi == mode_pi:
 				return not _loc_actions(meta.lid).filter(func(a): return not a[2]).is_empty()
 			if k == "guild" and meta.pi == mode_pi:
-				return Cards.BUILDINGS.keys().any(func(b): return g.can_build(mode_pi, b))
+				return g.can_guild_up(mode_pi) or Cards.BUILDINGS.keys().any(func(b): return g.can_build(mode_pi, b))
 			if k == "merc" and meta.pi == mode_pi:
 				return not _equip_actions(meta.uid).filter(func(a): return not a[2]).is_empty()
 	return false
 
 # ------------------------------------------------------------------ clicks and popups
+
+## True when the current player has a mercenary that can take orders today.
+func _has_workers() -> bool:
+	return mode_pi >= 0 and g.players[mode_pi].mercs.any(func(m): return not m.hired_today)
+
+## Morning click on a location: send a worker there (then click the mercenary), or bid if it is for sale.
+func _loc_menu(lid: String) -> void:
+	var acts := [["work", "Send a mercenary to work here…  (then click the mercenary)", not _has_workers(), func(): targeting = {"t": "worker", "lid": lid}]]
+	if lid in g.loc_row:
+		var key := "L" + lid
+		acts.append(["bid", "Bid on this location…", not (draft_bids.has(key) or g.players[mode_pi].gold - _bids_total() >= g.bid_min(key, mode_pi)), func(): _bid_popup(key)])
+	_action_menu(acts)
 
 ## A quest lights up when some team of the current player's mercenaries could complete it.
 func _quest_lit(q: String) -> bool:
@@ -952,11 +971,18 @@ func _on_card(meta: Dictionary) -> void:
 	if mode == "morning" and meta.get("k", "") in ["quest", "legend"]:
 		_start_team(meta.q)
 		return
+	if not targeting.is_empty() and targeting.t == "worker":
+		if targeting.lid in g.loc_row:   # 1 mercenary per player on an unowned location
+			for uid in draft_orders:
+				if draft_orders[uid].get("t", "") == "work" and draft_orders[uid].get("loc", "") == targeting.lid:
+					draft_orders[uid] = {"t": "defend"}
+		draft_orders[meta.uid] = {"t": "work", "loc": targeting.lid}
+		targeting = {}
+		_refresh()
+		return
 	if not targeting.is_empty():
 		var o := {"t": targeting.t}
 		match targeting.t:
-			"work":
-				o["loc"] = meta.lid
 			"quest":
 				o["q"] = meta.q
 			"attack":
@@ -969,6 +995,8 @@ func _on_card(meta: Dictionary) -> void:
 		"morning":
 			if meta.k == "merc":
 				_order_menu(meta.uid)
+			elif meta.k in ["loc", "rowloc"]:
+				_loc_menu(meta.lid)
 			else:
 				_bid_popup(("M%d" % meta.uid) if meta.k == "rowmerc" else "L" + meta.lid)
 		"first_bid":
@@ -1012,7 +1040,7 @@ func _order_menu(uid: int) -> void:
 	var act = Cards.abil_text(g.blocks(m, "activate")) if g.can_activate(m) else null
 	var has_quests := not (g.quest_row + g.legends).is_empty()
 	_action_menu([
-		["work", "Work at a location…  (then click the location)", false, func(): targeting = {"uid": uid, "t": "work"}],
+		["work", "Work: click a location first, then this mercenary", true, func(): pass],
 		["activate", act if act != null else "Activate (this mercenary has no Activate ability)", act == null,
 			func(): draft_orders[uid] = {"t": "act"}],
 		["quest", "Go on a quest…  (then click a lit quest and pick the team)", not has_quests, func(): targeting = {"uid": uid, "t": "quest"}],
@@ -1076,6 +1104,11 @@ func _loc_actions(lid: String) -> Array:
 func _building_actions() -> Array:
 	var pi := mode_pi
 	var out := []
+	var up := g.guild_up_cost(pi)
+	if up >= 0:
+		var nl := g.glevel(pi) + 1
+		out.append(["upgrade", "Raise the guild to level %s  (%d gold): up to %d mercenaries. %s" % [roman(nl), up,
+			Cards.guild_val(g.players[pi].guild, "size", nl), Cards.guild_text(g.players[pi].guild, nl)], not g.can_guild_up(pi), func(): _act("do_guild_up", [pi])])
 	for bid in Cards.BUILDINGS:
 		var bd: Dictionary = Cards.BUILDINGS[bid]
 		if bd.guild != "" and bd.guild != g.players[pi].guild:
@@ -1187,14 +1220,17 @@ func _render_mode_bar() -> void:
 					team = {}
 					_refresh()))
 			elif not targeting.is_empty():
-				var m := g.find_merc(pi, targeting.uid)
-				bar.add_child(_rich("%s: [b]%s[/b] %s. The highlighted cards are valid targets." % [_pname(pi), g.mname(m),
-					{"work": "works where? Click a location", "quest": "goes on which quest? Click a quest", "attack": "attacks what? Click a rival guild or a location for sale"}[targeting.t]], 0, 17))
+				if targeting.t == "worker":
+					bar.add_child(_rich("%s: who works at [b]%s[/b]? Click one of your mercenaries." % [_pname(pi), g.lname(targeting.lid)], 0, 17))
+				else:
+					var m := g.find_merc(pi, targeting.uid)
+					bar.add_child(_rich("%s: [b]%s[/b] %s. The highlighted cards are valid targets." % [_pname(pi), g.mname(m),
+						{"quest": "goes on which quest? Click a quest", "attack": "attacks what? Click a rival guild or a location for sale"}[targeting.t]], 0, 17))
 				row.add_child(_btn("Cancel", func():
 					targeting = {}
 					_refresh()))
 			else:
-				bar.add_child(_rich("%s · [b]Morning (secret)[/b]: click each of your mercenaries to give an order, and click market mercenaries or locations to bid. Bids: [b]%d[/b] of your %d %s." % [_pname(pi), _bids_total(), p.gold, ii("gold")], 0, 17))
+				bar.add_child(_rich("%s · [b]Morning (secret)[/b]: click each of your mercenaries to give an order, click a location to send a worker there, and click market mercenaries or locations to bid. Bids: [b]%d[/b] of your %d %s." % [_pname(pi), _bids_total(), p.gold, ii("gold")], 0, 17))
 				var parts := []
 				for m in p.mercs:
 					var o: Dictionary = draft_orders.get(m.uid, {})

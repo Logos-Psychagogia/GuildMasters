@@ -8,11 +8,11 @@ signal message(d: Dictionary)
 signal status(s: String)   # "code:ABCDE", "connected", "closed", "error:..."
 
 ## Game vars the guest mirrors (everything the board shows; the log goes separately).
-const SYNC := ["n", "bots", "round_num", "phase", "priority", "merc_deck", "merc_row", "loc_deck", "loc_discard",
-	"loc_row", "row_walls", "restocked", "quest_deck", "quest_discard", "quest_row", "legends", "legends_done",
+const SYNC := ["n", "bots", "round_num", "phase", "priority", "merc_decks", "wild_next", "merc_row", "loc_deck", "loc_discard",
+	"loc_row", "loc_order", "quest_deck", "quest_discard", "quest_row", "legends", "legend_deck", "legends_done",
 	"item_deck", "fame_tiles", "fame_taken", "pending_tiles", "bids", "conquests", "bought", "completed",
 	"cancelled_locs", "players", "next_uid", "game_over", "final_scores", "winner"]
-const BUILD_FNS := ["do_upgrade", "do_wall", "do_build", "do_equip", "do_unequip"]
+const BUILD_FNS := ["do_upgrade", "do_wall", "do_build", "do_equip", "do_unequip", "do_guild_up"]
 
 var is_host := false
 var _js

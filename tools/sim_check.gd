@@ -33,11 +33,10 @@ func _rules_checks() -> int:
 	var f := 0
 	var g := Game.new()
 	g.setup(["A", "B"], [true, true], 7)
-	var m := g.new_merc("varn", 0)          # M2 S1 I0
+	var m := g.new_merc("varn", 0)          # M2
 	g.players[0].guild = "IW"
 	g.players[0].mercs.append(m)
-	f += _check(g.attack_power(0, [m]) == 9, "Varn L1 Iron Wolves attack = (2+1)+1+0 + Might 3 = 7? got %d" % g.attack_power(0, [m])) if false else 0
-	f += _check(g.attack_power(0, [m]) == 7, "Varn L1 IW attack power 7, got %d" % g.attack_power(0, [m]))
+	f += _check(g.attack_power(0, [m]) == 6, "Varn L1 IW attack power (2+1) + Might 3 = 6, got %d" % g.attack_power(0, [m]))
 	m.xp = 3
 	f += _check(g.level(m) == 2, "level 2 at 3 XP")
 	m.xp = 10
@@ -47,8 +46,8 @@ func _rules_checks() -> int:
 	g.players[1].mercs = [c, b]
 	c.order = {"t": "defend"}
 	b.order = {"t": "defend"}
-	# Corvina 3 +1 (one other) = 4; Brenna 3 + Might 2 = 5
-	f += _check(g.garrison_power(1) == 9, "garrison 9, got %d" % g.garrison_power(1))
+	# Corvina 3 +1 (one other) = 4; Brenna 2 + Might 2 = 4
+	f += _check(g.garrison_power(1) == 8, "garrison 8, got %d" % g.garrison_power(1))
 	var k := g.new_merc("kael", 0)
 	f += _check(g.quest_power(0, [k], "wolf_pack") == 4, "Kael alone 4")
 	g.fame_tiles = {5: "treasure", 10: "builders", 20: "stipend", 30: "lumber", 50: "quarry"}
@@ -89,19 +88,41 @@ func _rules_checks() -> int:
 	f += _check(g.loc_defense(lid, 0, true) == base, "ignore walls")
 	g.players[1].relics.append("ward_stone")
 	f += _check(g.loc_defense(lid) == base + 7, "ward stone")
-	# restocked locations get walls: first n wooden, next n stone, then iron
+	# every mercenary has exactly one stat, at every level
+	for id in Cards.MERCS:
+		for s in Cards.MERCS[id].stats:
+			f += _check(s.filter(func(x): return x != 0).size() == 1, "%s has one stat, got %s" % [id, s])
+	for id in Cards.ITEMS:
+		f += _check(Cards.ITEMS[id].get("stats", [0, 0, 0]).filter(func(x): return x != 0).size() <= 1, "item %s gives at most one stat" % id)
+	# n+1 on display: mercs in stat slots, quests and legends refill, locations are dealt once
+	f += _check(Game.merc_slots(2) == [0, 1, 2] and Game.merc_slots(3) == [0, 1, 2, 3] and Game.merc_slots(4) == [0, 1, 2, 3, 3], "merc slots by player count")
 	var g2 := Game.new()
 	g2.setup(["A", "B"], [true, true], 3)
 	f += _check(g2.players[0].locs.is_empty() and g2.players[1].locs.is_empty(), "no starting locations")
-	var walls := []
+	f += _check(g2.legends.size() == 3, "3 legendary quests on display with 2 players")
 	g2.round_num = 1
-	for r in 5:
-		g2.restock_location()
-		walls.append(g2.row_walls[g2.loc_row[-1]])
-	f += _check(walls == ["", "", "wooden", "wooden", "stone"], "restock walls %s" % [walls])
+	await g2.dawn()
+	f += _check(g2.merc_row.map(func(x): return Cards.merc_stat(x.id)) == [0, 1, 2], "2 players: one Might, Skill and Intellect merc, got %s" % [g2.merc_row.map(func(x): return x.id)])
+	f += _check(g2.quest_row.size() == 3 and g2.loc_row.size() == 3, "3 quests and 3 locations with 2 players")
 	var rl: String = g2.loc_row[0]
-	f += _check(g2.loc_defense(rl) == 5, "first restocked location has no wall")
-	f += _check(g2.loc_defense(g2.loc_row[2]) == 5 + 3, "third restocked location has a wooden wall")
+	f += _check(g2.loc_defense(rl) == 5, "row locations have no wall")
+	g2.transfer(rl, 0)
+	g2.hire(1, g2.merc_row[1])
+	g2.round_num = 2
+	await g2.dawn()
+	f += _check(g2.loc_row.size() == 2, "locations are not restocked")
+	f += _check(g2.merc_row.size() == 3 and Cards.merc_stat(g2.merc_row[1].id) == 1, "Skill slot refills from the Skill deck")
+	g2.players[0].locs.clear()
+	rl = g2.loc_row[0]
+	var gw4 := Game.new()   # wild slots with 4 players (the engine has 2 guilds, so set n by hand)
+	gw4.setup(["A", "B"], [true, true], 3)
+	gw4.n = 4
+	gw4.refill_mercs()
+	f += _check(gw4.merc_row.map(func(x): return Cards.merc_stat(x.id)) == [0, 1, 2, 0, 1], "4 players: wild slots take Might then Skill, got %s" % [gw4.merc_row.map(func(x): return x.id)])
+	gw4.merc_row.pop_back()
+	gw4.merc_row.pop_back()
+	gw4.refill_mercs()
+	f += _check(gw4.merc_row.map(func(x): return Cards.merc_stat(x.id)) == [0, 1, 2, 2, 0], "wild slots go on with Intellect, then Might, got %s" % [gw4.merc_row.map(func(x): return x.id)])
 	# one worker per player on an unowned location
 	var w1 := g2.new_merc("tomas", 0)
 	var w2 := g2.new_merc("ultor", 0)
@@ -153,6 +174,19 @@ func _rules_checks() -> int:
 	var gold_w: int = gw.players[0].gold
 	gw.on_conquer(0, [])
 	f += _check(gw.players[0].gold == gold_w + 3, "Iron Wolves gain 3 gold on conquest")
+	# guild levels: gold buys levels II and III; size 3 / 5 / 7; Iron Wolves Might bonus grows
+	f += _check(gw.gval(0, "size") == 3 and gw.glevel(0) == 1, "level I guild holds 3 mercenaries")
+	gw.players[0].mercs = [gw.new_merc("varn", 0), gw.new_merc("kael", 0), gw.new_merc("mira", 0)]
+	f += _check(gw.guild_full(0) and gw.bid_min("M%d" % gw.new_merc("varn", 0).uid, 0) == -1, "a full guild can't bid on mercenaries")
+	gw.players[0].gold = 9
+	f += _check(not gw.do_guild_up(0), "level II costs 10 gold")
+	gw.players[0].gold = 30
+	f += _check(gw.do_guild_up(0) and gw.glevel(0) == 2 and gw.players[0].gold == 20 and gw.gval(0, "size") == 5 and not gw.guild_full(0), "level II: size 5 for 10 gold")
+	f += _check(gw.do_guild_up(0) and gw.gval(0, "size") == 7 and gw.guild_up_cost(0) == -1 and not gw.do_guild_up(0), "level III: size 7, then no more")
+	var vw: Dictionary = gw.players[0].mercs[0]
+	f += _check(gw.attack_power(0, [vw]) == 2 + 3 + 5, "level III Iron Wolves: +3 Might, got %d" % gw.attack_power(0, [vw]))
+	f += _check(Cards.LEGENDS.kraken.min_mercs == 7, "Kraken needs 7 mercenaries")
+	gw.players[0].mercs = []
 	var vet := gw.new_merc("kael", 3)   # level II
 	gw.players[0].relics.append("veterans_pact")
 	f += _check(gw.wage_of(0, vet) == 1, "Veteran's Pact cuts a level II wage to 1")

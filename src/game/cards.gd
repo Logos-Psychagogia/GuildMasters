@@ -1,6 +1,7 @@
 class_name Cards
 ## All card data for GuildMasters, transcribed from the Card Library sheets.
-## Stats are [Might, Skill, Intellect] per level. Abilities per level are already
+## Stats are [Might, Skill, Intellect] per level. Each mercenary has exactly one stat (design change Nov 28);
+## merc_stat() names it, and decides which of the three hiring decks the mercenary goes in. Abilities per level are already
 ## accumulated (a level keeps lower-level abilities unless replaced by the same trigger).
 ## Mercenary and equipment abilities are lists of blocks (see ABILITY BLOCKS below); their card
 ## text is written from the blocks by refresh_texts().
@@ -9,86 +10,113 @@ class_name Cards
 
 const RES := ["gold", "wood", "stone", "metal"]
 static var GUILDS := {
-	"GL": {"name": "Golden Ledger", "start": 8, "income": 4, "loc_discount": 3,
-		"text": "Your minimum bid for locations is 3 gold lower."},
-	"IW": {"name": "Iron Wolves", "start": 6, "income": 3,
-		"text": "Your attacking mercenaries have +1 Might each. When you conquer a location: gain 3 gold."},
+	"GL": {"name": "Golden Ledger", "start": 8, "income": 4, "size": [3, 5, 7], "up": [10, 20], "loc_discount": [3, 4, 5],
+		"text": "Your minimum bid for locations is {loc_discount} gold lower."},
+	"IW": {"name": "Iron Wolves", "start": 6, "income": 3, "size": [3, 5, 7], "up": [10, 20], "might": [1, 2, 3], "conquer_gold": [3, 4, 5],
+		"text": "Your attacking mercenaries have +{might} Might each. When you conquer a location: gain {conquer_gold} gold."},
 }
+## Guilds have levels I-III (design change Nov 28), bought with gold during Build ("up": gold for level II, III).
+## A list value is per level; {key} in the text is replaced by the value at the guild's level.
+## size: the most mercenaries the guild can have.
+
+static func guild_val(gid: String, key: String, lv: int) -> int:
+	var v = GUILDS[gid].get(key, 0)
+	return int(v[clamp(lv - 1, 0, v.size() - 1)]) if v is Array else int(v)
+
+## Every level of a guild, one line each: cost, size and ability.
+static func guild_levels_text(gid: String) -> String:
+	var out := []
+	var up: Array = GUILDS[gid].get("up", [])
+	for lv in range(1, up.size() + 2):
+		out.append("Lv %s%s: up to %d mercenaries. %s" % [["I", "II", "III", "IV", "V"][min(lv - 1, 4)],
+			"" if lv == 1 else " (%d gold)" % up[lv - 2], guild_val(gid, "size", lv), guild_text(gid, lv)])
+	return "\n".join(out)
+
+static func guild_text(gid: String, lv: int) -> String:
+	var t: String = GUILDS[gid].text
+	for k in GUILDS[gid]:
+		t = t.replace("{%s}" % k, str(guild_val(gid, k, lv)))
+	return t
 
 static var MERCS := {
 	"bertram": {"name": "Bertram", "role": "Quartermaster", "guild": "GL", "bid": 3,
-		"stats": [[0, 1, 2], [0, 1, 4], [0, 1, 6]],
+		"stats": [[0, 0, 2], [0, 0, 4], [0, 0, 6]],
 		"abil": [[{"when": "work", "do": "gain", "res": "gold", "n": 1, "per": "intellect"}], [{"when": "work", "do": "gain", "res": "gold", "n": 1, "per": "intellect"}], [{"when": "work", "do": "gain", "res": "gold", "n": 1, "per": "intellect"}]],
 		"text": ["When working: gain gold equal to Intellect.", "When working: gain gold equal to Intellect.", "When working: gain gold equal to Intellect."]},
 	"corvina": {"name": "Corvina", "role": "Bodyguard", "guild": "GL", "bid": 3,
-		"stats": [[1, 1, 1], [2, 1, 2], [3, 2, 2]],
+		"stats": [[3, 0, 0], [5, 0, 0], [7, 0, 0]],
 		"abil": [[{"when": "garrison", "do": "power", "n": 1, "per": "others"}], [{"when": "garrison", "do": "power", "n": 1, "per": "others"}, {"when": "defended", "do": "gain", "res": "fame", "n": 1}], [{"when": "garrison", "do": "power", "n": 2, "per": "others"}, {"when": "defended", "do": "gain", "res": "fame", "n": 2}]],
 		"text": ["Garrison: +1 Power for every other mercenary in the Garrison.", "Garrison: +1 Power for every other mercenary in the Garrison. Gain 1 fame.", "Garrison: +2 Power for every other mercenary in the Garrison. Gain 2 fame."]},
 	"fenwick": {"name": "Fenwick", "role": "Foreman", "guild": "GL", "bid": 3,
-		"stats": [[0, 2, 1], [0, 3, 2], [0, 4, 3]],
+		"stats": [[0, 3, 0], [0, 5, 0], [0, 7, 0]],
 		"abil": [[{"when": "activate", "do": "special", "code": "rework", "n": 1}], [{"when": "activate", "do": "special", "code": "rework", "n": 1}, {"when": "ally_work", "do": "gain", "res": "gold", "n": 1}], [{"when": "activate", "do": "special", "code": "rework", "n": 2}, {"when": "ally_work", "do": "gain", "res": "gold", "n": 1}]],
 		"text": ["Activate: one mercenary you control works again at any location.", "Activate: one mercenary you control works again at any location. When one of your other mercenaries works: gain 1 gold.", "Activate: two different mercenaries you control work again at any location. When one of your other mercenaries works: gain 1 gold."]},
 	"isolde": {"name": "Isolde", "role": "Relic Keeper", "guild": "GL", "bid": 3,
-		"stats": [[0, 1, 2], [0, 1, 4], [0, 1, 6]],
+		"stats": [[0, 0, 3], [0, 0, 5], [0, 0, 7]],
 		"abil": [[{"when": "night", "do": "gain", "res": "gold", "n": 2}], [{"when": "night", "do": "gain", "res": "gold", "n": 2}, {"when": "night", "do": "gain", "res": "gold", "n": 1, "per": "relics"}], [{"when": "night", "do": "gain", "res": "gold", "n": 2}, {"when": "night", "do": "gain", "res": "gold", "n": 2, "per": "relics"}]],
 		"text": ["Night: gain 2 gold.", "Night: gain 2 gold +1 gold for every relic you own.", "Night: gain 2 gold +2 gold for every relic you own."]},
 	"mira": {"name": "Mira", "role": "Architect", "guild": "GL", "bid": 2,
-		"stats": [[0, 2, 1], [1, 3, 1], [1, 4, 2]],
+		"stats": [[0, 3, 0], [0, 5, 0], [0, 7, 0]],
 		"abil": [[{"when": "build", "do": "gain", "res": "gold", "n": 1}], [{"when": "build", "do": "gain", "res": "gold", "n": 1}, {"when": "activate", "do": "special", "code": "discount"}], [{"when": "build", "do": "gain", "res": "gold", "n": 1}, {"when": "activate", "do": "special", "code": "discount_all"}]],
 		"text": ["When you upgrade or build: gain 1 gold.", "When you upgrade or build: gain 1 gold. Activate: your next upgrade or wall this Night costs 1 resource less (min 1).", "When you upgrade or build: gain 1 gold. Activate: all your upgrades and walls this Night cost 1 resource less (min 1)."]},
 	"odile": {"name": "Odile", "role": "Moneylender", "guild": "GL", "bid": 4,
-		"stats": [[0, 1, 2], [0, 1, 4], [0, 1, 6]],
+		"stats": [[0, 0, 2], [0, 0, 4], [0, 0, 6]],
 		"abil": [[{"when": "night", "do": "gain", "res": "gold", "n": 1, "per": "intellect"}], [{"when": "night", "do": "gain", "res": "gold", "n": 1, "per": "intellect"}], [{"when": "night", "do": "gain", "res": "gold", "n": 1, "per": "intellect"}]],
 		"text": ["Night: gain gold equal to Intellect.", "Night: gain gold equal to Intellect.", "Night: gain gold equal to Intellect."]},
 	"brenna": {"name": "Brenna", "role": "Shieldmaiden", "guild": "IW", "bid": 3,
-		"stats": [[2, 1, 0], [3, 1, 1], [5, 1, 1]],
+		"stats": [[2, 0, 0], [3, 0, 0], [5, 0, 0]],
 		"abil": [[{"when": "garrison", "do": "power", "n": 1, "per": "might"}, {"when": "garrison", "do": "xp_others", "n": 1}], [{"when": "garrison", "do": "power", "n": 1, "per": "might"}, {"when": "garrison", "do": "xp_others", "n": 2}], [{"when": "garrison", "do": "power", "n": 1, "per": "might"}, {"when": "garrison", "do": "xp_others", "n": 3}]],
 		"text": ["Garrison: gain Power equal to Might, +1 XP to all other mercenaries in Garrison.", "Garrison: gain Power equal to Might, +2 XP to all other mercenaries in Garrison.", "Garrison: gain Power equal to Might, +3 XP to all other mercenaries in Garrison."]},
 	"grim": {"name": "Grim", "role": "Raider", "guild": "IW", "bid": 2,
-		"stats": [[2, 1, 0], [3, 2, 0], [5, 2, 0]],
-		"abil": [[{"when": "conquest", "do": "gain", "res": "gold", "n": 1, "per": "might"}], [{"when": "conquest", "do": "gain", "res": "gold", "n": 1, "per": "might"}, {"when": "attack", "do": "power", "n": 1, "per": "skill"}], [{"when": "conquest", "do": "gain", "res": "gold", "n": 1, "per": "might"}, {"when": "conquest", "do": "gain", "res": "fame", "n": 1}, {"when": "attack", "do": "power", "n": 1, "per": "skill"}]],
+		"stats": [[2, 0, 0], [3, 0, 0], [5, 0, 0]],
+		"abil": [[{"when": "conquest", "do": "gain", "res": "gold", "n": 1, "per": "might"}], [{"when": "conquest", "do": "gain", "res": "gold", "n": 1, "per": "might"}, {"when": "attack", "do": "power", "n": 2}], [{"when": "conquest", "do": "gain", "res": "gold", "n": 1, "per": "might"}, {"when": "conquest", "do": "gain", "res": "fame", "n": 1}, {"when": "attack", "do": "power", "n": 2}]],
 		"text": ["Conquest: gain gold equal to Might.", "Conquest: gain gold equal to Might. When attacking: gain Power equal to Skill.", "Conquest: gain gold equal to Might, +1 fame. When attacking: gain Power equal to Skill."]},
 	"hilda": {"name": "Hilda", "role": "Drill Sergeant", "guild": "IW", "bid": 3,
-		"stats": [[2, 0, 1], [3, 0, 2], [4, 0, 3]],
+		"stats": [[0, 0, 3], [0, 0, 5], [0, 0, 7]],
 		"abil": [[{"when": "activate", "do": "xp_choose", "n": 1}], [{"when": "activate", "do": "xp_choose", "n": 2}], [{"when": "activate", "do": "xp_others", "n": 1}]],
 		"text": ["Activate: another mercenary gains 1 XP.", "Activate: 2 other mercenaries gain 1 XP.", "Activate: all your other mercenaries gain 1 XP."]},
 	"rook": {"name": "Rook", "role": "Siege Engineer", "guild": "IW", "bid": 3,
-		"stats": [[1, 2, 0], [1, 3, 1], [1, 3, 3]],
+		"stats": [[0, 3, 0], [0, 5, 0], [0, 7, 0]],
 		"abil": [[{"when": "attack", "do": "wall", "n": 2}], [{"when": "attack", "do": "wall", "n": 4}], [{"when": "attack", "do": "wall", "n": 99}]],
 		"text": ["When attacking: target wall -2 defense.", "When attacking: target wall -4 defense.", "When attacking: ignore walls."]},
 	"ulfgar": {"name": "Ulfgar", "role": "Armsmaster", "guild": "IW", "bid": 3,
-		"stats": [[2, 1, 0], [4, 1, 0], [6, 1, 0]],
+		"stats": [[3, 0, 0], [5, 0, 0], [7, 0, 0]],
 		"abil": [[{"when": "attack", "do": "power", "n": 2, "per": "equipment"}], [{"when": "attack", "do": "power", "n": 3, "per": "equipment"}], [{"when": "attack", "do": "power", "n": 3, "per": "equipment"}, {"when": "always", "do": "special", "code": "slots2"}]],
 		"text": ["When attacking: +2 Power per equipment.", "When attacking: +3 Power per equipment.", "When attacking: +3 Power per equipment. Can equip 2 equipments."]},
 	"varn": {"name": "Varn", "role": "Sellsword", "guild": "IW", "bid": 3,
-		"stats": [[2, 1, 0], [4, 1, 0], [6, 1, 0]],
+		"stats": [[2, 0, 0], [4, 0, 0], [6, 0, 0]],
 		"abil": [[{"when": "attack", "do": "power", "n": 1, "per": "might"}], [{"when": "attack", "do": "power", "n": 1, "per": "might"}], [{"when": "attack", "do": "power", "n": 1, "per": "might"}]],
 		"text": ["When attacking: gain Power equal to Might.", "When attacking: gain Power equal to Might.", "When attacking: gain Power equal to Might."]},
 	"garrick": {"name": "Garrick", "role": "Smith", "guild": "", "bid": 3,
-		"stats": [[0, 0, 3], [0, 1, 4], [0, 3, 4]],
+		"stats": [[0, 0, 3], [0, 0, 4], [0, 0, 5]],
 		"abil": [[{"when": "activate", "do": "gain", "res": "metal", "n": 1, "per": "intellect", "div": 3}], [{"when": "activate", "do": "gain", "res": "metal", "n": 1, "per": "intellect", "div": 2}], [{"when": "activate", "do": "gain", "res": "metal", "n": 1, "per": "intellect"}]],
 		"text": ["Activate: 1 metal per 3 Intellect.", "Activate: 1 metal per 2 Intellect.", "Activate: 1 metal per Intellect."]},
 	"kael": {"name": "Kael", "role": "Duelist", "guild": "", "bid": 3,
-		"stats": [[1, 1, 1], [1, 3, 1], [2, 3, 2]],
+		"stats": [[0, 3, 0], [0, 5, 0], [0, 7, 0]],
 		"abil": [[{"when": "solo", "do": "power", "n": 1}], [{"when": "solo", "do": "power", "n": 2}], [{"when": "solo", "do": "power", "n": 3}]],
 		"text": ["When alone on a quest: +1 Power.", "When alone on a quest: +2 Power.", "When alone on a quest: +3 Power."]},
 	"nyra": {"name": "Nyra", "role": "Ranger", "guild": "", "bid": 3,
-		"stats": [[2, 1, 0], [3, 1, 1], [3, 2, 2]],
+		"stats": [[0, 3, 0], [0, 5, 0], [0, 7, 0]],
 		"abil": [[{"when": "monster", "do": "power", "n": 1}], [{"when": "monster", "do": "power", "n": 2}], [{"when": "monster", "do": "power", "n": 3}]],
 		"text": ["Monster quests: +1 Power.", "Monster quests: +2 Power.", "Monster quests: +3 Power."]},
 	"selka": {"name": "Selka", "role": "Scout", "guild": "", "bid": 2,
-		"stats": [[1, 1, 1], [1, 2, 2], [2, 3, 2]],
+		"stats": [[0, 0, 3], [0, 0, 5], [0, 0, 7]],
 		"abil": [[{"when": "qdone", "do": "gain", "res": "gold", "n": 3}, {"when": "qdone", "do": "gain", "res": "xp", "n": 1}], [{"when": "qdone", "do": "gain", "res": "gold", "n": 5}, {"when": "qdone", "do": "gain", "res": "xp", "n": 1}], [{"when": "qdone", "do": "gain", "res": "gold", "n": 7}, {"when": "qdone", "do": "gain", "res": "fame", "n": 1}]],
 		"text": ["Quest completed: +3 gold, +1 XP.", "Quest completed: +5 gold, +1 XP.", "Quest completed: +7 gold, +1 fame."]},
 	"tomas": {"name": "Tomas", "role": "Woodcutter", "guild": "", "bid": 2,
-		"stats": [[3, 0, 0], [4, 1, 0], [4, 3, 0]],
+		"stats": [[3, 0, 0], [4, 0, 0], [5, 0, 0]],
 		"abil": [[{"when": "activate", "do": "gain", "res": "wood", "n": 1, "per": "might", "div": 3}], [{"when": "activate", "do": "gain", "res": "wood", "n": 1, "per": "might", "div": 2}], [{"when": "activate", "do": "gain", "res": "wood", "n": 1, "per": "might"}]],
 		"text": ["Activate: 1 wood per 3 Might.", "Activate: 1 wood per 2 Might.", "Activate: 1 wood per Might."]},
 	"ultor": {"name": "Ultor", "role": "Mason", "guild": "", "bid": 3,
-		"stats": [[0, 3, 0], [1, 4, 0], [3, 4, 0]],
+		"stats": [[0, 3, 0], [0, 4, 0], [0, 5, 0]],
 		"abil": [[{"when": "activate", "do": "gain", "res": "stone", "n": 1, "per": "skill", "div": 3}], [{"when": "activate", "do": "gain", "res": "stone", "n": 1, "per": "skill", "div": 2}], [{"when": "activate", "do": "gain", "res": "stone", "n": 1, "per": "skill"}]],
 		"text": ["Activate: 1 stone per 3 Skill.", "Activate: 1 stone per 2 Skill.", "Activate: 1 stone per Skill."]},
 }
+
+## The stat a mercenary has (0=M 1=S 2=I): its highest stat at level I.
+static func merc_stat(id: String) -> int:
+	var s: Array = MERCS[id].stats[0]
+	return s.find(s.max())
 
 ## Location work effects ("w"):
 ##  per:   floor(stat / div) * mult + plus of res   (stat 0=M 1=S 2=I 3=highest)
@@ -181,7 +209,7 @@ static var ITEMS := {
 	"iron_sword": {"name": "Iron Sword", "kind": "equip", "value": 2, "stats": [0, 0, 0], "abil": [{"when": "attack", "do": "might", "n": 3}], "text": "When attacking: +3 Might."},
 	"war_banner": {"name": "War Banner", "kind": "equip", "value": 4, "stats": [0, 0, 0], "abil": [{"when": "attack", "do": "might_others", "n": 1}], "text": "When attacking: your other attackers get +1 Might."},
 	"war_shield": {"name": "War Shield", "kind": "equip", "value": 2, "stats": [0, 0, 0], "abil": [{"when": "attack", "do": "power", "n": 1, "per": "others"}], "text": "When attacking: +1 Power per other attacking mercenary."},
-	"backpack": {"name": "Adventurer's Backpack", "kind": "equip", "value": 3, "stats": [1, 1, 1], "abil": [{"when": "questing", "do": "power", "n": 1}], "text": "M+1 S+1 I+1. Questing: +1 Power."},
+	"backpack": {"name": "Adventurer's Backpack", "kind": "equip", "value": 3, "stats": [0, 0, 0], "abil": [{"when": "questing", "do": "power", "n": 4}], "text": "On a quest: +4 Power."},
 	"masons_tools": {"name": "Mason's Tools", "kind": "equip", "value": 2, "stats": [0, 2, 0], "abil": [], "text": "Skill +2."},
 	"scholars_tome": {"name": "Scholar's Tome", "kind": "equip", "value": 2, "stats": [0, 0, 2], "abil": [], "text": "Intellect +2."},
 	"travelers_boots": {"name": "Traveler's Boots", "kind": "equip", "value": 2, "stats": [0, 0, 0], "abil": [{"when": "qdone", "do": "gain", "res": "xp", "n": 2}], "text": "Quest completed: +2 XP."},
@@ -236,7 +264,7 @@ static var QUESTS := {
 static var LEGENDS := {
 	"citadel": {"name": "The King's Citadel", "guild": "GL", "kind": "contract", "pay": {"gold": 30, "wood": 20, "stone": 10, "metal": 5}, "reward": {"xp": 20, "fame": 10, "keep": "citadel"}},
 	"dragon": {"name": "The Red Dragon", "guild": "IW", "kind": "monster", "power": 20, "need": {0: 10}, "reward": {"xp": 20, "fame": 10, "keep": "dragon"}},
-	"kraken": {"name": "The Kraken of the Bay", "guild": "", "kind": "monster", "power": 30, "min_mercs": 8, "reward": {"xp": 20, "fame": 10, "keep": "kraken"}},
+	"kraken": {"name": "The Kraken of the Bay", "guild": "", "kind": "monster", "power": 30, "min_mercs": 7, "reward": {"xp": 20, "fame": 10, "keep": "kraken"}},
 	"lich": {"name": "The Lich of Greyhollow", "guild": "", "kind": "monster", "power": 20, "need": {2: 10}, "reward": {"xp": 20, "fame": 10, "keep": "lich"}},
 }
 
@@ -259,8 +287,6 @@ static var BUILDINGS := {
 
 ## Base defense of every location by level (design change, Nov 25: replaces the printed values).
 static var LOC_DEF := [5, 9, 13]
-## Walls put on restocked locations: the first N (N = players) get none, the next N wooden, the next N stone, then iron.
-static var RESTOCK_WALLS := ["wooden", "stone", "iron"]
 
 static var WALLS := {
 	"wooden": {"name": "Wooden Wall", "cost": {"wood": 3}, "def": 3},
@@ -289,7 +315,7 @@ const STAT_NAMES := ["Might", "Skill", "Intellect"]
 ## Editable tables, by name. Every entry is a Dictionary except KEEP_TEXT (plain text) and RULES.
 const TABLES := ["GUILDS", "MERCS", "ITEMS", "LOCS", "QUESTS", "LEGENDS", "BUILDINGS", "WALLS", "TILES", "KEEP_TEXT", "RULES"]
 ## Game-wide numbers, edited as one entry; sync_rules() copies them into the arrays the game reads.
-static var RULES := {"rules": {"name": "Rules numbers", "loc_def": [5, 9, 13], "restock_walls": ["wooden", "stone", "iron"], "fame_spaces": [5, 10, 20, 30, 50]}}
+static var RULES := {"rules": {"name": "Rules numbers", "loc_def": [5, 9, 13], "fame_spaces": [5, 10, 20, 30, 50]}}
 static var _defaults := {}
 
 static func table(t: String) -> Dictionary:
@@ -309,7 +335,6 @@ static func table(t: String) -> Dictionary:
 static func sync_rules() -> void:
 	var r: Dictionary = RULES.rules
 	LOC_DEF.assign(r.loc_def)
-	RESTOCK_WALLS.assign(r.restock_walls)
 	FAME_SPACES.assign(r.fame_spaces)
 
 static func edits_path() -> String:

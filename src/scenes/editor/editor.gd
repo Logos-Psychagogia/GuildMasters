@@ -21,16 +21,16 @@ const HINTS := {
 	"WALLS": "One wall per location; a stronger wall replaces a weaker one.",
 	"TILES": "One tile is placed on each fame space (see Rules numbers). The effect of each tile is coded by its id.",
 	"KEEP_TEXT": "Text of the bonuses you keep from quests. The effect is coded by its id.",
-	"RULES": "Location defense by level, the walls given to restocked locations, and the fame track spaces.",
+	"RULES": "Location defense by level and the fame track spaces.",
 }
 const LABELS := {
-	"name": "Name", "role": "Role", "guild": "Guild", "bid": "Min bid", "stats": "Stats per level (Might, Skill, Intellect)",
+	"name": "Name", "role": "Role", "guild": "Guild", "bid": "Min bid", "stats": "Stats per level (Might, Skill, Intellect). Mercenaries have one stat: the highest at level I picks its hiring deck",
 	"abil": "Abilities per level (rules data)", "text": "Card text", "start": "Starting gold", "income": "Gold per Night",
 	"timing": "Rounds (first, last)", "levels": "Levels", "up": "Upgrade cost", "w": "Work effect (rules data)",
 	"owner": "Owner bonus", "kind": "Kind", "value": "Value", "power": "Power", "need": "Stat needs (0 M, 1 S, 2 I)",
 	"pay": "Pays", "reward": "Reward", "cost": "Cost", "prod": "Produces", "def": "Defense",
-	"loc_def": "Location defense by level", "restock_walls": "Walls on restocked locations, in order",
-	"fame_spaces": "Fame track spaces", "item": "Item (id)", "loc": "Location (id)", "base": "Base production (when worked)", "min_mercs": "At least N mercenaries", "max_mercs": "At most N mercenaries (0 = no limit)", "loc_discount": "Location bid discount", "keep": "Kept bonus (id)", "xp": "XP shared by the team",
+	"loc_def": "Location defense by level",
+	"fame_spaces": "Fame track spaces", "item": "Item (id)", "loc": "Location (id)", "base": "Base production (when worked)", "min_mercs": "At least N mercenaries", "max_mercs": "At most N mercenaries (0 = no limit)", "loc_discount": "Location bid discount per level", "size": "Most mercenaries per level", "might": "Attack Might bonus per level", "conquer_gold": "Conquest gold per level", "keep": "Kept bonus (id)", "xp": "XP shared by the team",
 	"k": "Kind", "div": "Divide by", "res": "Resource", "stat": "Stat (0 M, 1 S, 2 I, 3 highest)", "mult": "Multiplier",
 	"plus": "Plus", "min": "Minimum", "scope": "Scope",
 }
@@ -211,7 +211,7 @@ func _card_view(t: String, id: String) -> Control:
 				b += "\n[b]Lv %s[/b] [color=#aab](%d XP, wage %d)[/color]\n%s\n%s" % [ui.roman(i + 1), [0, 3, 10][i], i + 1, ui.chips(s), ui.fmt(e.text[i])]
 			return ui._card(meta, e.name, "%s %d" % [ui.ii("gold", 20), e.bid], b, ui.C_MERC, 290)
 		"GUILDS":
-			return ui._card(meta, e.name, "", ui.fmt("Start: %d gold\nNight: +%d gold\n%s" % [e.start, e.income, e.text]), ui.C_GUILD, 290)
+			return ui._card(meta, e.name, "", ui.fmt("Start: %d gold\nNight: +%d gold\n%s" % [e.start, e.income, Cards.guild_levels_text(id) if Cards.GUILDS.has(id) else e.text]), ui.C_GUILD, 290)
 		"ITEMS":
 			var b := "[color=#aab]%s · value %d[/color]" % ["Equipment" if e.kind == "equip" else "Relic", e.value]
 			if e.get("stats", [0, 0, 0]) != [0, 0, 0]:
@@ -241,8 +241,8 @@ func _card_view(t: String, id: String) -> Control:
 			return ui._card(meta, e.name, ui.ii("fame", 20), ui.fmt(e.text), Color("1f6f78"), 290)
 		"KEEP_TEXT":
 			return ui._card(meta, id.capitalize(), "", ui.fmt(e), ui.C_LEGEND, 290)
-	return ui._card(meta, e.name, "", "Location defense by level: %s\nWalls on restocked locations: none ×players, then %s\nFame track spaces: %s" % [
-		", ".join(e.loc_def.map(str)), ", then ".join(e.restock_walls), ", ".join(e.fame_spaces.map(str))], Color("6b6f7a"), 0)
+	return ui._card(meta, e.name, "", "Location defense by level: %s\nFame track spaces: %s" % [
+		", ".join(e.loc_def.map(str)), ", ".join(e.fame_spaces.map(str))], Color("6b6f7a"), 0)
 
 func _render_supply() -> void:
 	supply.visible = tab in ["QUESTS", "LOCS"]

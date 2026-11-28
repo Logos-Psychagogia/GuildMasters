@@ -187,7 +187,7 @@ func _quest(id: String) -> Control:
 
 func _guild(id: String) -> Control:
 	var e: Dictionary = Cards.GUILDS[id]
-	var c: Control = ui._card({"k": "rb"}, e.name, "", ui.fmt("Start: %d gold\nNight: +%d gold\n%s" % [e.start, e.income, e.text]), ui.C_GUILD, 300, "guilds/" + id)
+	var c: Control = ui._card({"k": "rb"}, e.name, "", ui.fmt("Start: %d gold\nNight: +%d gold\n%s" % [e.start, e.income, Cards.guild_levels_text(id)]), ui.C_GUILD, 300, "guilds/" + id)
 	c.modulate = Color.WHITE
 	return c
 
@@ -199,7 +199,7 @@ func _guild_line(id: String) -> String:
 
 func _s0() -> void:
 	_p("You lead a mercenary guild. Hire mercenaries, send them to work, fight and quest, and grow your guild's [b]fame[/b] and holdings.")
-	_p("The game ends after the round in which the last [b]legendary quest[/b] is completed (one legendary quest per player is in play). The player with the most points wins:")
+	_p("The game ends after the round in which [b]one legendary quest per player[/b] has been completed (one more than that is on display, and a completed one is replaced). The player with the most points wins:")
 	_rows([["fame", "Fame", "1 point each."], ["upgrade", "Locations", "1 point per level of each location you own."],
 		["xp", "Mercenaries", "1 point per level of each mercenary you have."],
 		["gold", "Resources", "1 point per 5 gold, 4 wood, 3 stone and 2 metal."]])
@@ -210,13 +210,15 @@ func _s0() -> void:
 func _s1() -> void:
 	_p("Two players, hot-seat on one computer (or one player against the bot). Each player leads a guild, dealt at random:")
 	_cards(Cards.GUILDS.keys().map(func(k): return _guild(k)))
-	_p("The table has three rows, each with one card per player and refilled at every Dawn: [b]Mercenaries[/b] for hire, [b]Locations[/b] for sale and [b]Quests[/b]. Cards show the rounds they are available in; when that time is over they leave the game.")
+	_p("[b]Guild levels.[/b] Every guild starts at level I and can hold at most 3 mercenaries. During Build, click your guild panel to raise it with gold: level II holds 5 and level III holds 7, and the guild's own ability grows with each level (see the cards above). A full guild can't bid on or hire mercenaries.")
+	_p("The table shows [b]one card more than there are players[/b] in each row: [b]Legendary quests[/b], [b]Quests[/b], [b]Mercenaries[/b] for hire and [b]Locations[/b]. Quests, legendary quests and mercenaries refill at every Dawn. Locations are dealt once at the start and never restocked: they stay in the location row for the whole game, and once owned they show the owner's guild and name. Cards show the rounds they are available in; when that time is over they leave the game.")
+	_p("[b]Mercenary slots.[/b] Mercenaries come in three decks: Might, Skill and Intellect. The row has one slot per stat, and every slot beyond three is a [b]wild slot[/b]. A stat slot refills from its own deck; wild slots refill from Might, then Skill, then Intellect, and round again. With 2 players: one Might, one Skill and one Intellect slot. With 3: those plus one wild slot. With 4: two wild slots.")
 	_p("One player starts with the [b]priority token[/b]. It passes to the next player every round. Whoever holds it acts first and wins ties that are still tied after fame (lower fame wins those first), except in auctions, where it loses them.")
 
 func _s2() -> void:
 	_p("Each round has five phases:")
 	_rows([
-		["upgrade", "1. Dawn", "Priority passes. Dawn abilities trigger. Quests and locations whose time is over leave. The rows refill."],
+		["upgrade", "1. Dawn", "Priority passes. Dawn abilities trigger. Quests and locations whose time is over leave. Quests, legendary quests and mercenary slots refill (locations don't)."],
 		["bid", "2. Morning", "In secret, each player gives every mercenary an order and places bids on mercenaries and locations in the rows. A cover screen hides your choices from the other player."],
 		["attack", "3. Noon", "Orders are revealed and resolved in this order: [b]attacks[/b], then [b]quests[/b], then [b]auctions[/b]."],
 		["fame", "4. Evening", "Conquered and bought locations change owner. Completed quests pay their rewards."],
@@ -224,9 +226,9 @@ func _s2() -> void:
 	_p("[b]Round 1 is special:[/b] there are no orders. Each player secretly bids on exactly one mercenary (at least its cost). Highest bid hires and pays the second-highest bid; losers bid again until everyone has one mercenary.")
 
 func _s3() -> void:
-	_p("In the Morning click one of your mercenaries, then choose its order (and click its target). A mercenary with no order defends.")
+	_p("In the Morning click one of your mercenaries, then choose its order (and click its target). To work, click the location first, choose [b]Send a mercenary to work here[/b], then click the mercenary. A mercenary with no order defends.")
 	_rows([
-		["work", "Work", "Work at a location: yours, the other player's, or one for sale in the row. It produces at Night (see Locations)."],
+		["work", "Work", "Work at a location: yours, the other player's, or an unowned one. Click the location, then the mercenary. It produces at Night (see Locations)."],
 		["activate", "Activate", "Use the mercenary's Activate: ability at Night (only mercenaries that have one)."],
 		["quest", "Quest", "Join a team for a quest. Click a quest that lights up, pick the team, confirm."],
 		["attack", "Attack", "Attack a location in the row, or the other player."],
@@ -240,11 +242,11 @@ func _s4() -> void:
 	_anatomy(_merc(id), [
 		"Name and [b]hire cost[/b]: the minimum bid to hire it.",
 		"Role and guild. Any guild may hire any mercenary.",
-		"Stats: [b]Might[/b], [b]Skill[/b] and [b]Intellect[/b]. Their sum is the mercenary's [b]Power[/b].",
+		"Stat: every mercenary has exactly one of [b]Might[/b], [b]Skill[/b] or [b]Intellect[/b], and that stat decides its hiring deck. Stats (with equipment) add up to the mercenary's [b]Power[/b].",
 		"XP and level. A mercenary reaches level II at 3 XP and level III at 10 XP, with better stats and abilities (right-click a card to see every level).",
 		"Wage: 1 gold per level, paid every Night.",
 		"Abilities. The opening word says when it works: Night:, Activate:, When attacking:, Garrison:, When working: and so on. A mercenary's Night: ability works only if it defended that day."])
-	_p("XP comes from quests, from some locations and from abilities. Each mercenary can carry one piece of equipment (some carry two). Equipment adds stats or abilities; when you get a piece you may equip it right away (a full mercenary swaps out its old piece to your stash). During Build, click a mercenary to equip, unequip or move equipment.")
+	_p("XP comes from quests, from some locations and from abilities. Each mercenary can carry one piece of equipment (some carry two). Equipment adds at most one stat, an ability, or both; when you get a piece you may equip it right away (a full mercenary swaps out its old piece to your stash). During Build, click a mercenary to equip, unequip or move equipment.")
 	var ids := Cards.MERCS.keys().filter(func(k): return k != id).slice(0, 3)
 	_cards(ids.map(func(k): return _merc(k)))
 
@@ -260,11 +262,11 @@ func _s5() -> void:
 		"Work: what a mercenary working here produces at Night: a fixed amount plus a bonus from the worker's stats.",
 		"Owner: the owner's bonus each time [b]anyone[/b] works here, even the other player.",
 		"Cost to upgrade it to the next level (Build step, owner only)."])
-	_p("Locations in the row belong to nobody: anyone may work there, one mercenary per player each day, and nobody gets the owner bonus. You get a location by winning its auction or by conquering it.")
+	_p("Unowned locations belong to nobody: anyone may work there, one mercenary per player each day, and nobody gets the owner bonus. You get a location by winning its auction or by conquering it.")
 	var w := []
 	for k in Cards.WALLS:
 		w.append("%s +%d (%s)" % [Cards.WALLS[k].name, Cards.WALLS[k].def, ui.g.cost_str(Cards.WALLS[k].cost)])
-	_p("Walls: %s. One wall per location; a stronger wall replaces a weaker one. A location restocked into the row may come with a wall, and then its bid is 2 gold higher per wall step. A conquered location loses its wall." % ", ".join(w))
+	_p("Walls: %s. One wall per location; a stronger wall replaces a weaker one. Unowned locations have no wall. A conquered location loses its wall." % ", ".join(w))
 
 func _s6() -> void:
 	var mon := _pick(Cards.QUESTS, ["wolf_pack"])
@@ -293,13 +295,13 @@ func _s7() -> void:
 	_p("A conquered location changes owner in the Evening and loses its walls. Attacks are resolved before quests and auctions.")
 
 func _s8() -> void:
-	_p("In the Morning click a mercenary or location in a row to bid on it. Bids are secret and at least the card's minimum (the Golden Ledger bids %d less on locations). Your bids together may not exceed your gold." % Cards.GUILDS.get("GL", {}).get("loc_discount", 0))
+	_p("In the Morning click a mercenary or location in a row to bid on it. Bids are secret and at least the card's minimum (the Golden Ledger bids %d less on locations). Your bids together may not exceed your gold." % Cards.guild_val("GL", "loc_discount", 1) if Cards.GUILDS.has("GL") else 0)
 	_p("[b]Sealed second-price auctions.[/b] At Noon each card goes to the highest bid, who pays the [b]second-highest[/b] bid on that card (just the minimum bid if nobody else bid). Example: you bid 9, your rival bids 6: you win and pay 6. Ties: lower fame wins, then fewer mercenaries, then the player who is not first (the priority token holder loses the tie).")
 	_p("[b]Retreat offers.[/b] Whenever you lose an auction, a contested quest or a location to an attack, you may offer the winner resources to back off. The winner accepts (and you win instead), declines, or counters with a price of their own. You may answer a counter with a new offer. In an auction, if the winner drops out you get the card and pay your own bid, and you must keep enough gold for it.")
 
 func _s9() -> void:
 	_rows([
-		["build", "Build", "Each player in turn: upgrade locations, build walls and buildings, move equipment. Buildings produce from the next Night."],
+		["build", "Build", "Each player in turn: raise the guild a level, upgrade locations, build walls and buildings, move equipment. Buildings produce from the next Night."],
 		["work", "Production", "Working mercenaries produce, Activate abilities happen, then income: your guild's gold, buildings, Night: abilities of defending mercenaries, kept bonuses and fame tiles."],
 		["gold", "Wages", "Pay 1 gold per level of each mercenary. If you can't pay everyone you choose who stays; the rest leave the game and you lose 1 fame per level of each."]])
 	_p("[b]Buildings[/b] (build as many as you like):")
@@ -320,7 +322,7 @@ func _s10() -> void:
 	_rows(rows)
 
 func _s11() -> void:
-	_p("After the Night of the round in which the last legendary quest is completed, score:")
+	_p("After the Night of the round in which one legendary quest per player has been completed, score:")
 	_rows([["fame", "Fame", "1 point each."], ["upgrade", "Locations", "1 point per level."], ["xp", "Mercenaries", "1 point per level."],
 		["gold", "Resources", "1 per 5 gold, 1 per 4 wood, 1 per 3 stone, 1 per 2 metal (each rounded down)."]])
 	_p("Ties: the player with more legendary quests wins, then the priority token.")

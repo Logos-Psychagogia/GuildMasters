@@ -127,10 +127,12 @@ func _drive(main: Control) -> void:
 		"morning":
 			var p: Dictionary = g.players[main.mode_pi]
 			if not p.mercs.is_empty() and main.draft_orders.values().all(func(o): return o.t == "defend"):
-				main._on_card({"k": "merc", "pi": main.mode_pi, "uid": p.mercs[0].uid})
-				_menu_pick_first_enabled(main)
-				var lid: String = p.locs[0].id if not p.locs.is_empty() else g.loc_row[0]
-				main._on_card({"k": "loc" if not p.locs.is_empty() else "rowloc", "pi": main.mode_pi, "lid": lid})
+				# click a location, "Send a mercenary to work here", then the mercenary
+				var lid: String = p.locs[0].id if not p.locs.is_empty() else (g.loc_row[0] if not g.loc_row.is_empty() else "")
+				if lid != "":
+					main._on_card({"k": "loc" if not p.locs.is_empty() else "rowloc", "pi": main.mode_pi, "lid": lid})
+					_menu_pick_first_enabled(main)
+					main._on_card({"k": "merc", "pi": main.mode_pi, "uid": p.mercs[0].uid})
 				if not g.merc_row.is_empty():
 					main._on_card({"k": "rowmerc", "uid": g.merc_row[0].uid})
 					_press(main, "Place bid")

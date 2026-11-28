@@ -18,17 +18,18 @@ var n := 2
 var round_num := 0
 var phase := "Setup"
 var priority := 0
-var merc_deck: Array = []
+var merc_decks: Array = [[], [], []]   # hiring decks by stat: Might, Skill, Intellect
+var wild_next := 0           # which deck the next wild slot refill draws from (cycles M, S, I)
 var merc_row: Array = []
 var loc_deck: Array = []
 var loc_discard: Array = []
 var loc_row: Array = []
-var row_walls := {}          # wall on each unowned location in the row
-var restocked := 0           # locations restocked so far (decides their wall)
+var loc_order: Array = []     # every location dealt or gained, in the order it joined the location row
 var quest_deck: Array = []
 var quest_discard: Array = []
 var quest_row: Array = []
 var legends: Array = []       # revealed and not yet completed
+var legend_deck: Array = []   # not yet revealed
 var legends_done: Array = []
 var item_deck: Array = []
 var fame_tiles := {}          # fame space -> tile id
@@ -63,12 +64,13 @@ func setup(names: Array, bot_flags: Array, seed_val: int = 0) -> void:
 		var gid: String = guilds[i]
 		players.append({"name": names[i], "guild": gid, "gold": Cards.GUILDS[gid].start, "wood": 0, "stone": 0, "metal": 0,
 			"fame": 0, "mercs": [], "locs": [], "buildings": {}, "relics": [], "stash": [], "keeps": [], "tiles": [],
-			"tokens": {"upgrade": 0, "wall": 0}, "legends": 0, "today": {}})
+			"tokens": {"upgrade": 0, "wall": 0}, "legends": 0, "today": {}, "glevel": 1})
 		reset_today(i)
 		bids.append({})
 	for k in Cards.MERCS:
-		merc_deck.append(k)
-	shuffle(merc_deck)
+		merc_decks[Cards.merc_stat(k)].append(k)
+	for d in merc_decks:
+		shuffle(d)
 	for k in Cards.LOCS:
 		if not Cards.LOCS[k].timing.is_empty():
 			loc_deck.append(k)
@@ -82,10 +84,10 @@ func setup(names: Array, bot_flags: Array, seed_val: int = 0) -> void:
 	shuffle(tl)
 	for i in Cards.FAME_SPACES.size():
 		fame_tiles[Cards.FAME_SPACES[i]] = tl[i]
-	var lg: Array = Cards.LEGENDS.keys()
-	shuffle(lg)
-	for i in n:
-		legends.append(lg[i])
+	legend_deck = Cards.LEGENDS.keys()
+	shuffle(legend_deck)
+	while legends.size() < n + 1 and not legend_deck.is_empty():
+		legends.append(legend_deck.pop_back())
 	priority = rng.randi_range(0, n - 1)
 	for i in n:
 		var p = players[i]
@@ -304,7 +306,7 @@ func loc_level(lid: String) -> int:
 
 func loc_wall(lid: String) -> String:
 	var e := loc_entry(lid)
-	return row_walls.get(lid, "") if e.is_empty() else e.wall
+	return "" if e.is_empty() else e.wall
 
 func loc_defense(lid: String, wall_minus := 0, ignore_walls := false) -> int:
 	var e := loc_entry(lid)
@@ -461,8 +463,37 @@ func take_item(pi: int, it: String) -> void:
 		do_equip(pi, it, m.uid)
 		note("%s equips %s." % [mname(m), Cards.ITEMS[it].name])
 
+## Guild level, size (most mercenaries) and level-dependent numbers.
+func glevel(pi: int) -> int:
+	return players[pi].get("glevel", 1)
+
+func gval(pi: int, key: String) -> int:
+	return Cards.guild_val(players[pi].guild, key, glevel(pi))
+
+func guild_full(pi: int) -> bool:
+	return players[pi].mercs.size() >= gval(pi, "size")
+
+## Gold to reach the next guild level, or -1 at the top.
+func guild_up_cost(pi: int) -> int:
+	var up: Array = Cards.GUILDS[players[pi].guild].get("up", [])
+	return -1 if glevel(pi) > up.size() else int(up[glevel(pi) - 1])
+
+func can_guild_up(pi: int) -> bool:
+	var c := guild_up_cost(pi)
+	return c >= 0 and players[pi].gold >= c
+
+func do_guild_up(pi: int) -> bool:
+	if not can_guild_up(pi):
+		return false
+	players[pi].gold -= guild_up_cost(pi)
+	players[pi].glevel = glevel(pi) + 1
+	note("%s raises the %s to level %d (up to %d mercenaries)." % [players[pi].name, Cards.GUILDS[players[pi].guild].name, glevel(pi), gval(pi, "size")])
+	changed.emit()
+	return true
+
 func hire(pi: int, m: Dictionary) -> void:
 	merc_row.erase(m)
+	m.erase("slot")
 	m.hired_today = true
 	m.order = {}
 	players[pi].mercs.append(m)
@@ -483,8 +514,7 @@ func attack_power(pi: int, group: Array) -> int:
 	for m in group:
 		var s := stats(pi, m)
 		var might: int = s[0] + block_sum(pi, m, "attack", "might", ctx)
-		if players[pi].guild == "IW":
-			might += 1
+		might += gval(pi, "might")
 		for o in group:
 			if o != m:
 				might += block_sum(pi, o, "attack", "might_others", ctx)
@@ -620,7 +650,7 @@ func run() -> void:
 		await noon()
 		await evening()
 		await night()
-		if legends.is_empty() or (max_rounds > 0 and round_num >= max_rounds):
+		if legends.is_empty() or legends_done.size() >= n or (max_rounds > 0 and round_num >= max_rounds):
 			end_game()
 	changed.emit()
 
@@ -639,34 +669,57 @@ func dawn() -> void:
 	for l in loc_row.duplicate():
 		if Cards.LOCS[l].timing[1] < round_num:
 			loc_row.erase(l)
-			row_walls.erase(l)
 			note("%s expires and leaves the game." % lname(l))
-	while quest_row.size() < n:
+	# design change Nov 28: n+1 cards on display; locations are dealt once and never restocked
+	while quest_row.size() < n + 1:
 		var c := draw_timed(quest_deck, quest_discard, Cards.QUESTS)
 		if c == "":
 			break
 		quest_row.append(c)
-	while loc_row.size() < n:
-		if not restock_location():
+	while round_num == 1 and loc_row.size() < n + 1:
+		var c := draw_timed(loc_deck, loc_discard, Cards.LOCS)
+		if c == "":
 			break
-	while merc_row.size() < n and not merc_deck.is_empty():
-		merc_row.append(new_merc(merc_deck.pop_back(), 0))   # design change: no catch-up XP now that nights give none
+		loc_row.append(c)
+		loc_order.append(c)
+	while legends.size() < n + 1 and not legend_deck.is_empty():
+		legends.append(legend_deck.pop_back())
+		note("New legendary quest: %s." % qname(legends[-1]))
+	refill_mercs()
 	for pi in order():
 		if has_relic(pi, "ancient_map"):
 			await ancient_map(pi)
 	await process_tiles()
 	changed.emit()
 
-## Draws one location into the row and gives it its restock wall. False if none can be drawn.
-func restock_location() -> bool:
-	var c := draw_timed(loc_deck, loc_discard, Cards.LOCS)
-	if c == "":
-		return false
-	loc_row.append(c)
-	var tier: int = restocked / n - 1     # first n restocked: no wall
-	row_walls[c] = "" if tier < 0 else Cards.RESTOCK_WALLS[min(tier, 2)]
-	restocked += 1
-	return true
+## Mercenary slots (n+1): one per stat, the rest wild; for 2 players just Might, Skill, Intellect.
+## Slot i < 3 takes stat i; a wild slot (3) takes from Might, Skill, Intellect in turn.
+static func merc_slots(players_n: int) -> Array:
+	var out := [0, 1, 2]
+	while out.size() < players_n + 1:
+		out.append(3)
+	return out
+
+## Fills every empty slot. Each row mercenary remembers its slot index; an empty deck leaves its slot empty
+## (a wild slot moves on to the next deck in the cycle).
+func refill_mercs() -> void:
+	var slots := merc_slots(n)
+	for i in slots.size():
+		if merc_row.any(func(m): return m.get("slot", -1) == i):
+			continue
+		var d: int = slots[i]
+		if d == 3:
+			for t in 3:
+				d = wild_next % 3
+				wild_next += 1
+				if not merc_decks[d].is_empty():
+					break
+		if merc_decks[d].is_empty():
+			continue
+		var m := new_merc(merc_decks[d].pop_back(), 0)   # design change: no catch-up XP now that nights give none
+		m["slot"] = i
+		merc_row.append(m)
+	merc_row.sort_custom(func(a, b): return a.get("slot", 0) < b.get("slot", 0))
 
 func draw_timed(deck: Array, discard: Array, db: Dictionary) -> String:
 	while true:
@@ -749,13 +802,13 @@ func valid_order(pi: int, m: Dictionary, o: Dictionary) -> bool:
 func bid_min(key: String, pi := -1) -> int:
 	if key.begins_with("M"):
 		var m := row_merc(int(key.substr(1)))
-		return -1 if m.is_empty() else Cards.MERCS[m.id].bid
+		return -1 if m.is_empty() or (pi >= 0 and guild_full(pi)) else Cards.MERCS[m.id].bid
 	var lid := key.substr(1)
 	if not lid in loc_row:
 		return -1
-	var b: int = Cards.LOCS[lid].bid + 2 * (["", "wooden", "stone", "iron"].find(row_walls.get(lid, "")))
+	var b: int = Cards.LOCS[lid].bid
 	if pi >= 0:
-		b -= Cards.GUILDS[players[pi].guild].get("loc_discount", 0)
+		b -= gval(pi, "loc_discount")
 	return max(1, b)
 
 func apply_morning(pi: int, ans: Dictionary) -> void:
@@ -953,9 +1006,10 @@ func resolve_attack(pi: int, t: String, group: Array) -> void:
 func on_conquer(pi: int, group: Array) -> void:
 	var p = players[pi]
 	p.today.conquered = true
-	if p.guild == "IW":
-		gain(pi, "gold", 3)
-		note("Iron Wolves conquest bonus: %s gains 3 gold." % p.name)
+	var cg := gval(pi, "conquer_gold")
+	if cg > 0:
+		gain(pi, "gold", cg)
+		note("%s conquest bonus: %s gains %d gold." % [Cards.GUILDS[p.guild].name, p.name, cg])
 	for m in group:
 		fire(pi, m, "conquest", group)
 	if has_relic(pi, "trophy_rack"):
@@ -1143,7 +1197,7 @@ func resolve_auctions() -> void:
 	for k in keys:
 		var bidders := {}
 		for pi in n:
-			if bids[pi].has(k):
+			if bids[pi].has(k) and not (k.begins_with("M") and guild_full(pi)):   # a full guild can't hire
 				bidders[pi] = bids[pi][k]
 		if bidders.is_empty():
 			continue
@@ -1170,16 +1224,16 @@ func resolve_auctions() -> void:
 func evening() -> void:
 	phase = "Evening"
 	for c in conquests:
-		transfer(c.lid, c.pi, "")
+		transfer(c.lid, c.pi)
 	for b in bought:
-		transfer(b.lid, b.pi, row_walls.get(b.lid, ""))
+		transfer(b.lid, b.pi)
 	for c in completed:
 		await reward(c)
 	await process_tiles()
 	changed.emit()
 
-## Conquered locations lose their walls; bought ones keep the wall they had in the row.
-func transfer(lid: String, pi: int, wall: String) -> void:
+## Conquered locations lose their walls; locations in the row have none.
+func transfer(lid: String, pi: int) -> void:
 	var o := owner_of(lid)
 	var lv := 1
 	if o >= 0:
@@ -1187,8 +1241,7 @@ func transfer(lid: String, pi: int, wall: String) -> void:
 		lv = e.level
 		players[o].locs.erase(e)
 	loc_row.erase(lid)
-	row_walls.erase(lid)
-	players[pi].locs.append({"id": lid, "level": lv, "wall": wall})
+	players[pi].locs.append({"id": lid, "level": lv, "wall": ""})
 
 func reward(c: Dictionary) -> void:
 	var pi: int = c.pi
@@ -1213,6 +1266,8 @@ func reward(c: Dictionary) -> void:
 			note("%s is gone; %s takes 2 gold instead." % [Cards.ITEMS[r.item].name, p.name])
 	if r.has("loc"):
 		p.locs.append({"id": r.loc, "level": 1, "wall": ""})
+		if not r.loc in loc_order:
+			loc_order.append(r.loc)
 		note("%s gains the %s." % [p.name, lname(r.loc)])
 	if r.has("keep"):
 		if r.keep == "level_up":
@@ -1269,11 +1324,14 @@ func process_tiles() -> void:
 				if i >= 0:
 					await take_item(pi, eq[i])
 			"hero":
-				var i: int = await pick(pi, "Hero's Welcome: hire a mercenary from the row for free.", merc_row.map(func(m): return "%s (Lv %d)" % [mname(m), level(m)]))
-				if i >= 0:
-					var m: Dictionary = merc_row[i]
-					hire(pi, m)
-					note("%s hires %s for free." % [p.name, mname(m)])
+				if guild_full(pi):
+					note("%s's guild is full: Hero's Welcome is lost." % p.name)
+				else:
+					var i: int = await pick(pi, "Hero's Welcome: hire a mercenary from the row for free.", merc_row.map(func(m): return "%s (Lv %d)" % [mname(m), level(m)]))
+					if i >= 0:
+						var m: Dictionary = merc_row[i]
+						hire(pi, m)
+						note("%s hires %s for free." % [p.name, mname(m)])
 	changed.emit()
 
 # ------------------------------------------------------------------ night
@@ -1848,10 +1906,7 @@ func _bot_morning(pi: int) -> Dictionary:
 	# 5. bids, keeping gold for tonight's wages
 	var bids_out := {}
 	var left: int = p.gold - wages_due(pi) - 2
-	var merc_cap := 5
-	for q in legends:
-		merc_cap = max(merc_cap, qdef(q).get("min_mercs", 0))
-	if p.mercs.size() < merc_cap and not merc_row.is_empty():
+	if not guild_full(pi) and not merc_row.is_empty():
 		var bm: Dictionary = merc_row[0]
 		for m in merc_row:
 			if _merc_score(m) > _merc_score(bm):
@@ -1877,6 +1932,9 @@ func _bot_build(pi: int) -> void:
 		for m in p.mercs:
 			if do_equip(pi, it, m.uid):
 				break
+	# a full guild levels up first, so it can keep hiring
+	if guild_full(pi) and guild_up_cost(pi) >= 0 and ok.call({"gold": guild_up_cost(pi)}):
+		do_guild_up(pi)
 	for l in p.locs.duplicate():
 		if p.tokens.upgrade > 0 or (l.level < 3 and ok.call(upgrade_cost(pi, l.id))):
 			do_upgrade(pi, l.id, p.tokens.upgrade > 0)
