@@ -288,7 +288,7 @@ func _s6() -> void:
 
 func _s7() -> void:
 	_rows([
-		["attack", "Attack power", "Sum of the attackers' Power plus their When attacking: bonuses. The Iron Wolves get +1 Might per attacker."],
+		["attack", "Attack power", "Sum of the attackers' Power plus their When attacking: bonuses. The Iron Wolves get +1 Power per attacker (+2 at guild level II, +3 at III)."],
 		["defend", "Garrison", "Sum of the Power of your mercenaries that Defend, plus their Garrison: bonuses."],
 		["defense", "Attack a location in the row", "If your attack power is higher than its defense you conquer it: it is yours from Evening, and all bids on it are cancelled."],
 		["attack", "Attack a player", "Your power minus their Garrison is what remains. You may take one of their locations with defense lower than that. The defender may make a retreat offer."]])

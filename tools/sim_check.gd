@@ -36,7 +36,7 @@ func _rules_checks() -> int:
 	var m := g.new_merc("varn", 0)          # M2
 	g.players[0].guild = "IW"
 	g.players[0].mercs.append(m)
-	f += _check(g.attack_power(0, [m]) == 6, "Varn L1 IW attack power (2+1) + Might 3 = 6, got %d" % g.attack_power(0, [m]))
+	f += _check(g.attack_power(0, [m]) == 5, "Varn L1 IW attack power 2 + Might 2 + guild 1 = 5, got %d" % g.attack_power(0, [m]))
 	m.xp = 3
 	f += _check(g.level(m) == 2, "level 2 at 3 XP")
 	m.xp = 10
@@ -184,7 +184,8 @@ func _rules_checks() -> int:
 	f += _check(gw.do_guild_up(0) and gw.glevel(0) == 2 and gw.players[0].gold == 20 and gw.gval(0, "size") == 5 and not gw.guild_full(0), "level II: size 5 for 10 gold")
 	f += _check(gw.do_guild_up(0) and gw.gval(0, "size") == 7 and gw.guild_up_cost(0) == -1 and not gw.do_guild_up(0), "level III: size 7, then no more")
 	var vw: Dictionary = gw.players[0].mercs[0]
-	f += _check(gw.attack_power(0, [vw]) == 2 + 3 + 5, "level III Iron Wolves: +3 Might, got %d" % gw.attack_power(0, [vw]))
+	f += _check(gw.attack_power(0, [vw]) == 2 + 2 + 3, "level III Iron Wolves: +3 Power, got %d" % gw.attack_power(0, [vw]))
+	f += _check(gw.attack_power(0, [gw.players[0].mercs[1]]) == 3 + 3, "Kael (Skill) gets the Iron Wolves Power too, got %d" % gw.attack_power(0, [gw.players[0].mercs[1]]))
 	f += _check(Cards.LEGENDS.kraken.min_mercs == 7, "Kraken needs 7 mercenaries")
 	gw.players[0].mercs = []
 	var vet := gw.new_merc("kael", 3)   # level II

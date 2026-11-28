@@ -514,12 +514,11 @@ func attack_power(pi: int, group: Array) -> int:
 	for m in group:
 		var s := stats(pi, m)
 		var might: int = s[0] + block_sum(pi, m, "attack", "might", ctx)
-		might += gval(pi, "might")
 		for o in group:
 			if o != m:
 				might += block_sum(pi, o, "attack", "might_others", ctx)
 		var pw: int = might + s[1] + s[2] + block_sum(pi, m, "attack", "power", {"group": group, "might": might})
-		total += pw
+		total += pw + gval(pi, "power")   # guild bonus: generic Power per attacker
 	total += players[pi].today.attack_bonus
 	if has_keep(pi, "attack_plus2"):
 		total += 2

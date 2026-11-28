@@ -12,8 +12,8 @@ const RES := ["gold", "wood", "stone", "metal"]
 static var GUILDS := {
 	"GL": {"name": "Golden Ledger", "start": 8, "income": 4, "size": [3, 5, 7], "up": [10, 20], "loc_discount": [3, 4, 5],
 		"text": "Your minimum bid for locations is {loc_discount} gold lower."},
-	"IW": {"name": "Iron Wolves", "start": 6, "income": 3, "size": [3, 5, 7], "up": [10, 20], "might": [1, 2, 3], "conquer_gold": [3, 4, 5],
-		"text": "Your attacking mercenaries have +{might} Might each. When you conquer a location: gain {conquer_gold} gold."},
+	"IW": {"name": "Iron Wolves", "start": 6, "income": 3, "size": [3, 5, 7], "up": [10, 20], "power": [1, 2, 3], "conquer_gold": [3, 4, 5],
+		"text": "Your attacking mercenaries have +{power} Power each. When you conquer a location: gain {conquer_gold} gold."},
 }
 ## Guilds have levels I-III (design change Nov 28), bought with gold during Build ("up": gold for level II, III).
 ## A list value is per level; {key} in the text is replaced by the value at the guild's level.
