@@ -22,6 +22,7 @@ var fails := 0
 var acted := [0, 0]
 var both_sealing := 0   # ticks where host and guest were placing secret bids at the same time
 var both_building := 0  # ticks where both were planning a secret Build at the same time
+var gave_locs := false  # both players get a location and resources once, so each side can try an upgrade
 var planned := 0        # ticks where the host had planned builds that the real game (and so the guest) can't see yet
 
 func _initialize() -> void:
@@ -94,8 +95,17 @@ func _process(_d: float) -> bool:
 		check(planned > 0, "the host never planned a secret build")
 		check(g.round_num > 8 or g.game_over, "reached round %d only" % g.round_num)
 		print("host log lines with Ann building: ", g.log_lines.filter(func(l): return l.begins_with("Ann builds") or l.begins_with("Ann upgrades") or l.begins_with("Ann raises")).size())
+		check(gave_locs and g.log_lines.any(func(l): return l.begins_with("Ann upgrades")), "the host never upgraded its location")
+		check(gave_locs and g.log_lines.any(func(l): return l.begins_with("Bob upgrades")), "the guest never upgraded its location")
 		print("guest log lines with Bob building: ", g.log_lines.filter(func(l): return l.begins_with("Bob builds") or l.begins_with("Bob upgrades")).size())
 		return _done("round %d, phase %s, actions host %d guest %d, simultaneous bid ticks %d, build ticks %d, planned %d" % [g.round_num, g.phase, acted[0], acted[1], both_sealing, both_building, planned])
+	if not gave_locs and g.round_num == 2 and g.phase == "Morning" and g.loc_row.size() >= 2:
+		gave_locs = true
+		for pi in 2:
+			g.players[pi].locs.append({"id": g.loc_row.pop_front(), "level": 1, "wall": ""})
+			for r in ["gold", "wood", "stone", "metal"]:
+				g.players[pi][r] += 20
+		host._sync()
 	if host.mode in ["morning", "first_bid"] and guest.mode in ["morning", "first_bid"]:
 		both_sealing += 1
 	if host.mode == "build" and guest.mode == "build":
@@ -158,6 +168,11 @@ func _drive(main: Control) -> void:
 				return
 			_press(main.bar, "Confirm orders")
 		"build":
+			for l in g.players[main.mode_pi].locs:   # click an owned location and pick "Upgrade to level …"
+				var acts: Array = main._loc_actions(l.id)
+				if not acts[0][2] and acts[0][1].begins_with("Upgrade") and not main.plan.any(func(a): return a[0] == "do_upgrade"):
+					main._on_card({"k": "loc", "pi": main.mode_pi, "lid": l.id})
+					_menu_pick_first_enabled(main)
 			if frames % 8 == 0:
 				main._on_card({"k": "guild", "pi": main.mode_pi})
 				_menu_pick_first_enabled(main)

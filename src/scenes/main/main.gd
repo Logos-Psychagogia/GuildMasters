@@ -945,8 +945,8 @@ func _interactive(meta: Dictionary) -> bool:
 			if k == "rowmerc":
 				return p.gold >= g.bid_min("M%d" % meta.uid) or g.players[mode_pi].gold > 0
 		"build":
-			if k == "loc" and meta.pi == mode_pi:
-				return not _loc_actions(meta.lid).filter(func(a): return not a[2]).is_empty()
+			if k == "loc" and meta.pi == mode_pi:   # always clickable: the menu shows each upgrade/wall cost, greyed out if you can't pay
+				return true
 			if k == "guild" and meta.pi == mode_pi:
 				return g.can_guild_up(mode_pi) or Cards.BUILDINGS.keys().any(func(b): return g.can_build(mode_pi, b))
 			if k == "merc" and meta.pi == mode_pi:
@@ -1140,7 +1140,7 @@ func _loc_actions(lid: String) -> Array:
 	var out := []
 	if e.level < 3:
 		var c := g.upgrade_cost(pi, lid)
-		out.append(["upgrade", "Upgrade to level %s  (%s)" % [roman(e.level + 1), g.cost_str(c)], not g.can_pay(pi, c), func(): _act("do_upgrade", [pi, lid])])
+		out.append(["upgrade", "Upgrade to level %s  (%s)%s" % [roman(e.level + 1), g.cost_str(c), "" if g.can_pay(pi, c) else "  - not enough resources"], not g.can_pay(pi, c), func(): _act("do_upgrade", [pi, lid])])
 		if p.tokens.upgrade > 0:
 			out.append(["upgrade", "Upgrade to level %s for FREE (Master Builders)" % roman(e.level + 1), false, func(): _act("do_upgrade", [pi, lid, true])])
 	else:
@@ -1149,7 +1149,7 @@ func _loc_actions(lid: String) -> Array:
 		var w: String = wid
 		if e.wall == "" or Cards.WALLS[e.wall].def < Cards.WALLS[w].def:
 			var c := g.wall_cost(pi, w)
-			out.append(["wall", "Build %s: +%d defense  (%s)" % [Cards.WALLS[w].name, Cards.WALLS[w].def, g.cost_str(c)], not g.can_pay(pi, c), func(): _act("do_wall", [pi, lid, w])])
+			out.append(["wall", "Build %s: +%d defense  (%s)%s" % [Cards.WALLS[w].name, Cards.WALLS[w].def, g.cost_str(c), "" if g.can_pay(pi, c) else "  - not enough resources"], not g.can_pay(pi, c), func(): _act("do_wall", [pi, lid, w])])
 			if w == "stone" and p.tokens.wall > 0:
 				out.append(["wall", "Build Stone Wall for FREE (Royal Engineers)", false, func(): _act("do_wall", [pi, lid, w, true])])
 	return out

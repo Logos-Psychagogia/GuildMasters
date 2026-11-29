@@ -35,6 +35,8 @@ design PDFs (rulebook, cards, player aid, tokens) live one folder up.
 - `src/scenes/editor/editor.gd`: in-game card editor (opened from the setup screen). Card tables in
   `cards.gd` are `static var`s; edits are a diff saved by `Cards.save_edits()` to `data/card_edits.txt`
   and applied at start-up by `Cards.load_edits()`. `tools/editor_check.gd` tests it.
+- `tools/upgrade_check.gd`: Build step, solo and hot seat: an owned location always opens its menu (greyed-out
+  options show the cost) and "Upgrade to level II" reaches the real game.
 - `tools/sim_check.gd`: rule assertions + 40 seeded bot-vs-bot games.
   `tools/ui_smoke.gd`: drives the real UI for 8 rounds. Run both headless after
   any rules change.
