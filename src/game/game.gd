@@ -537,14 +537,19 @@ func garrison_power(pi: int) -> int:
 		total += 2
 	return total
 
+## Monster quests are attacks: they start from attack_power (every "When attacking" bonus, the guild's
+## Power per attacker, "your attacks today" and Tournament's +2), then add the quest bonuses.
 func quest_power(pi: int, group: Array, q: String) -> int:
-	var total := 0
+	var monster: bool = qdef(q).kind == "monster"
+	var total := attack_power(pi, group) if monster else 0
 	var ctx := {"group": group}
 	for m in group:
-		var pw := power(pi, m) + block_sum(pi, m, "questing", "power", ctx)
+		var pw := block_sum(pi, m, "questing", "power", ctx)
+		if not monster:
+			pw += power(pi, m)
 		if group.size() == 1:
 			pw += block_sum(pi, m, "solo", "power", ctx)
-		if qdef(q).kind == "monster":
+		if monster:
 			pw += block_sum(pi, m, "monster", "power", ctx)
 		total += pw
 	return total

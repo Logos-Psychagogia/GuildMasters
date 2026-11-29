@@ -275,7 +275,7 @@ func _s6() -> void:
 		return
 	_anatomy(_quest(mon), [
 		"[b]Monster[/b] quest, its guild and the rounds it is available.",
-		"Requirements: the team's total [b]Power[/b] and stat needs (here Might). Some quests also need a number of mercenaries.",
+		"Requirements: the team's total [b]Power[/b] and stat needs (here Might). Some quests also need a number of mercenaries. Fighting a monster is an [b]attack[/b]: the team's Power is its attack power (see Attacks and defense) plus its quest bonuses.",
 		"Reward: fame, resources, XP shared by the team, and sometimes an item, a location or a bonus you keep."])
 	if con != "" and con != mon:
 		_anatomy(_quest(con), [
@@ -288,7 +288,7 @@ func _s6() -> void:
 
 func _s7() -> void:
 	_rows([
-		["attack", "Attack power", "Sum of the attackers' Power plus their When attacking: bonuses. The Iron Wolves get +1 Power per attacker (+2 at guild level II, +3 at III)."],
+		["attack", "Attack power", "Sum of the attackers' Power plus their When attacking: bonuses. The Iron Wolves get +1 Power per attacker (+2 at guild level II, +3 at III). Monster quests are attacks too: these bonuses count against monsters. Contract quests are not attacks."],
 		["defend", "Garrison", "Sum of the Power of your mercenaries that Defend, plus their Garrison: bonuses."],
 		["defense", "Attack a location in the row", "If your attack power is higher than its defense you conquer it: it is yours from Evening, and all bids on it are cancelled."],
 		["attack", "Attack a player", "Your power minus their Garrison is what remains. You may take one of their locations with defense lower than that. The defender may make a retreat offer."]])

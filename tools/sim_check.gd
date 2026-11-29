@@ -53,7 +53,9 @@ func _rules_checks() -> int:
 	# Corvina 3 +1 (one other) = 4; Brenna 2 + Might 2 = 4
 	f += _check(g.garrison_power(1) == 8, "garrison 8, got %d" % g.garrison_power(1))
 	var k := g.new_merc("kael", 0)
-	f += _check(g.quest_power(0, [k], "wolf_pack") == 4, "Kael alone 4")
+	# Monster quests are attacks: Iron Wolves +1 Power per attacker counts; contracts aren't attacks
+	f += _check(g.quest_power(0, [k], "wolf_pack") == 5, "Kael alone vs monster, IW 5, got %d" % g.quest_power(0, [k], "wolf_pack"))
+	f += _check(g.quest_power(0, [k], "wolf_pack") == g.attack_power(0, [k]) + g.quest_power(0, [k], "firewood") - g.power(0, k), "monster quest = attack power + quest bonuses")
 	g.fame_tiles = {5: "treasure", 10: "builders", 20: "stipend", 30: "lumber", 50: "quarry"}
 	var gold0: int = g.players[1].gold
 	g.add_fame(1, 6)
