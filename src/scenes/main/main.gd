@@ -712,7 +712,7 @@ func _framed(c: Control, col: Color, alpha: float) -> PanelContainer:
 	return pc
 
 func _render_market() -> void:
-	market.add_child(_header("Legendary quests  (game ends when %d are completed · deck %d)" % [g.n, g.legend_deck.size()]))
+	market.add_child(_header("Legendary quests  (game ends when all %d are completed)" % (g.legends.size() + g.legends_done.size())))
 	var f := _flow()
 	for q in g.legends:
 		f.add_child(_card({"k": "legend", "q": q}, g.qname(q), "", _quest_body(q), C_LEGEND, 252, "quests/" + q))

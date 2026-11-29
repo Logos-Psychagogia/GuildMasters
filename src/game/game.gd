@@ -687,7 +687,7 @@ func run() -> void:
 		await noon()
 		await evening()
 		await night()
-		if legends.is_empty() or legends_done.size() >= n or (max_rounds > 0 and round_num >= max_rounds):
+		if legends.is_empty() or (max_rounds > 0 and round_num >= max_rounds):
 			end_game()
 	changed.emit()
 
@@ -719,9 +719,7 @@ func dawn() -> void:
 			break
 		loc_row.append(c)
 		loc_order.append(c)
-	while legends.size() < n + 1 and not legend_deck.is_empty():
-		legends.append(legend_deck.pop_back())
-		note("New legendary quest: %s." % qname(legends[-1]))
+	# design change Nov 29: legendary quests are dealt once (n+1) and never restocked
 	refill_mercs()
 	for pi in order():
 		if has_relic(pi, "ancient_map"):

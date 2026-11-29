@@ -113,7 +113,7 @@ func _rules_checks() -> int:
 			f += _check(s.filter(func(x): return x != 0).size() == 1, "%s has one stat, got %s" % [id, s])
 	for id in Cards.ITEMS:
 		f += _check(Cards.ITEMS[id].get("stats", [0, 0, 0]).filter(func(x): return x != 0).size() <= 1, "item %s gives at most one stat" % id)
-	# n+1 on display: mercs in stat slots, quests and legends refill, locations are dealt once
+	# n+1 on display: mercs in stat slots, quests refill, locations and legends are dealt once
 	f += _check(Game.merc_slots(2) == [0, 1, 2] and Game.merc_slots(3) == [0, 1, 2, 3] and Game.merc_slots(4) == [0, 1, 2, 3, 3], "merc slots by player count")
 	var g2 := Game.new()
 	g2.setup(["A", "B"], [true, true], 3)
@@ -127,9 +127,11 @@ func _rules_checks() -> int:
 	f += _check(g2.loc_defense(rl) == 5, "row locations have no wall")
 	g2.transfer(rl, 0)
 	g2.hire(1, g2.merc_row[1])
+	g2.legends_done.append(g2.legends.pop_back())
 	g2.round_num = 2
 	await g2.dawn()
 	f += _check(g2.loc_row.size() == 2, "locations are not restocked")
+	f += _check(g2.legends.size() == 2, "legendary quests are not restocked")
 	f += _check(g2.merc_row.size() == 3 and Cards.merc_stat(g2.merc_row[1].id) == 1, "Skill slot refills from the Skill deck")
 	g2.players[0].locs.clear()
 	rl = g2.loc_row[0]

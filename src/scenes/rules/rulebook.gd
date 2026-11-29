@@ -199,7 +199,7 @@ func _guild_line(id: String) -> String:
 
 func _s0() -> void:
 	_p("You lead a mercenary guild. Hire mercenaries, send them to work, fight and quest, and grow your guild's [b]fame[/b] and holdings.")
-	_p("The game ends after the round in which [b]one legendary quest per player[/b] has been completed (one more than that is on display, and a completed one is replaced). The player with the most points wins:")
+	_p("The game ends after the round in which [b]the last legendary quest on display[/b] is completed: one more than there are players is dealt at the start (3 with 2 players) and they are never restocked. The player with the most points wins:")
 	_rows([["fame", "Fame", "1 point each."], ["upgrade", "Locations", "1 point per level of each location you own."],
 		["xp", "Mercenaries", "1 point per level of each mercenary you have."],
 		["gold", "Resources", "1 point per 5 gold, 4 wood, 3 stone and 2 metal."]])
@@ -211,14 +211,14 @@ func _s1() -> void:
 	_p("Two players, hot-seat on one computer (or one player against the bot). Each player leads a guild, dealt at random:")
 	_cards(Cards.GUILDS.keys().map(func(k): return _guild(k)))
 	_p("[b]Guild levels.[/b] Every guild starts at level I and can hold at most 3 mercenaries. During Build, click your guild panel to raise it with gold: level II holds 5 and level III holds 7, and the guild's own ability grows with each level (see the cards above). A full guild can't bid on or hire mercenaries.")
-	_p("The table shows [b]one card more than there are players[/b] in each row: [b]Legendary quests[/b], [b]Quests[/b], [b]Mercenaries[/b] for hire and [b]Locations[/b]. Quests, legendary quests and mercenaries refill at every Dawn. Locations are dealt once at the start and never restocked: they stay in the location row for the whole game, and once owned they show the owner's guild and name. Cards show the rounds they are available in; when that time is over they leave the game.")
+	_p("The table shows [b]one card more than there are players[/b] in each row: [b]Legendary quests[/b], [b]Quests[/b], [b]Mercenaries[/b] for hire and [b]Locations[/b]. Quests and mercenaries refill at every Dawn. Legendary quests and locations are dealt once at the start and never restocked: they stay in the location row for the whole game, and once owned they show the owner's guild and name. Cards show the rounds they are available in; when that time is over they leave the game.")
 	_p("[b]Mercenary slots.[/b] Mercenaries come in three decks: Might, Skill and Intellect. The row has one slot per stat, and every slot beyond three is a [b]wild slot[/b]. A stat slot refills from its own deck; wild slots refill from Might, then Skill, then Intellect, and round again. With 2 players: one Might, one Skill and one Intellect slot. With 3: those plus one wild slot. With 4: two wild slots.")
 	_p("One player starts with the [b]priority token[/b]. It passes to the next player every round. Whoever holds it acts first and wins ties that are still tied after fame (lower fame wins those first), except in auctions, where it loses them.")
 
 func _s2() -> void:
 	_p("Each round has five phases:")
 	_rows([
-		["upgrade", "1. Dawn", "Priority passes. Dawn abilities trigger. Quests and locations whose time is over leave. Quests, legendary quests and mercenary slots refill (locations don't)."],
+		["upgrade", "1. Dawn", "Priority passes. Dawn abilities trigger. Quests and locations whose time is over leave. Quests and mercenary slots refill (legendary quests and locations don't)."],
 		["bid", "2. Morning", "In secret, each player gives every mercenary an order and places bids on mercenaries and locations in the rows. Online, both players do this at the same time on their own screens; in hot-seat a cover screen hides your choices from the other player."],
 		["attack", "3. Noon", "Orders are revealed and resolved in this order: [b]attacks[/b], then [b]quests[/b], then [b]auctions[/b]."],
 		["fame", "4. Evening", "Conquered and bought locations change owner. Completed quests pay their rewards."],
@@ -284,7 +284,7 @@ func _s6() -> void:
 	_p("[b]Sending a team:[/b] in the Morning, quests your mercenaries can complete light up. Click one, click mercenaries to add or remove them, and confirm when every requirement is met.")
 	_p("[b]Both players on the same quest:[/b] compare the first requirement, then the next: Power, then each stat need, for monsters; resources in reserve (in the order the quest asks for them), for contracts; stat needs, for contracts with no payment. Still tied: lower fame, then the priority token. The loser may make a retreat offer (see Bids and retreat offers). The losing team returns home and may Work or Activate instead.")
 	_p("[b]Shared XP:[/b] a quest's XP is split evenly among the mercenaries sent. Any leftover goes 1 at a time to the mercenaries with the least XP, to even them out; if fewer points are left than mercenaries tied for least, you choose who gets them. Later quests give more: a quest's XP equals the last round it can appear on (12 if open-ended).")
-	_p("[b]Legendary quests[/b] are always available until completed. Each gives 10 fame, 20 shared XP and a lasting bonus.")
+	_p("[b]Legendary quests[/b] are always available until completed and are never replaced; when the last one is completed, the game ends after that round's Night. Each gives 10 fame, 20 shared XP and a lasting bonus.")
 
 func _s7() -> void:
 	_rows([
@@ -323,7 +323,7 @@ func _s10() -> void:
 	_rows(rows)
 
 func _s11() -> void:
-	_p("After the Night of the round in which one legendary quest per player has been completed, score:")
+	_p("The round in which the last legendary quest on display is completed is played to the end (Evening and Night as usual); after that Night, score:")
 	_rows([["fame", "Fame", "1 point each."], ["upgrade", "Locations", "1 point per level."], ["xp", "Mercenaries", "1 point per level."],
 		["gold", "Resources", "1 per 5 gold, 1 per 4 wood, 1 per 3 stone, 1 per 2 metal (each rounded down)."]])
 	_p("Ties: the player with more legendary quests wins, then the priority token.")

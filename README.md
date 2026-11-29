@@ -24,7 +24,7 @@ From a terminal you can also run: `godot --path Guild-Masters`.
 - **The bot** plans each turn: the smallest team that completes the most valuable quest, a conquest when a small group is strong enough, a defender when it owns locations, the most productive Work or Activate for everyone else, value bids that keep gold for wages, and production buildings.
 - **Night** runs: XP from card effects (there is no automatic nightly XP), then your **Build** step, then Production, then Wages (if you can't pay everyone, you pick who stays). After Wages you may fire any of your mercenaries to free guild space, for 1 fame per level (fame never goes below 0). The bot fires its weakest level I mercenary only when its guild is full and the market has a better one.
 - **Build:** click your locations to upgrade them or build walls, click your guild panel to raise the guild a level (10 / 20 gold: up to 5 / 7 mercenaries, stronger guild ability) or construct guild buildings, and click a mercenary to equip or unequip items. Press **Done building** when you're finished. With two human players the Build is secret too: you plan on your own copy of the board, and everyone's builds happen together, in turn order, once all players are done.
-- The game ends after the Night in which one legendary quest per player has been completed, and final scoring is shown. **End game now & score** (top right) stops a playtest early and applies final scoring.
+- Legendary quests (n+1, so 3 with 2 players) are never restocked; the game ends after the Night of the round in which the last one is completed, and final scoring is shown. **End game now & score** (top right) stops a playtest early and applies final scoring.
 
 ## Play online (web version)
 
