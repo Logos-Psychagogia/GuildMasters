@@ -24,6 +24,7 @@ var top: RichTextLabel
 var market: VBoxContainer
 var guild_box: VBoxContainer
 var guild_row: HBoxContainer
+var guild_scroll: ScrollContainer
 var view_pi := -1        # whose team (mercenaries, locations) the board shows
 var strip_scroll := {}   # sideways scroll of each card strip, kept across refreshes
 const TEAM_W := 236
@@ -106,9 +107,14 @@ func _ready() -> void:
 	gcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gcol.add_theme_constant_override("separation", 6)
 	mid.add_child(gcol)
+	guild_scroll = ScrollContainer.new()   # guild details scroll inside a capped height so the team below always shows
+	guild_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	gcol.add_child(guild_scroll)
 	guild_row = HBoxContainer.new()
+	guild_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	guild_row.add_theme_constant_override("separation", 8)
-	gcol.add_child(guild_row)
+	guild_scroll.add_child(guild_row)
+	gcol.resized.connect(_fit_guilds)
 	guild_box = _scroll_column(gcol, 0)
 	log_box = RichTextLabel.new()
 	log_box.bbcode_enabled = true
@@ -323,7 +329,7 @@ func res_table(pi: int) -> String:
 		var col := "7fe0a0" if n > 0 else "667"
 		if n < 0:
 			col = "ff5a4f" if p[r] + n < 0 else "ffb84f"   # red: can't pay every wage, someone leaves
-		t += "[cell][center][font_size=14][color=#%s]%s[/color][/font_size][/center][/cell]" % [col, ("%+d/night" % n) if n != 0 else ""]
+		t += "[cell][center][font_size=14][color=#%s]%s[/color][/font_size][/center][/cell]" % [col, ("%+d" % n) if n != 0 else ""]
 	for r in ["fame", "gold", "wood", "stone", "metal"]:
 		t += "[cell][center]%s %d   [/center][/cell]" % [ii(r, 20), p[r]]
 	return t + "[/table]"
@@ -662,9 +668,14 @@ func _refresh() -> void:
 		order_list.push_front(me)
 	for pi in order_list:
 		guild_row.add_child(_render_guild(pi))
+	_fit_guilds.call_deferred()
 	_render_team(view_pi)
 	if mode != "":
 		_render_mode_bar()
+
+## Guild panels get at most 40% of the column; the rest scrolls inside, so the mercenaries below stay visible.
+func _fit_guilds() -> void:
+	guild_scroll.custom_minimum_size.y = minf(guild_row.get_combined_minimum_size().y, guild_scroll.get_parent().size.y * 0.4)
 
 ## Fame track: where each player stands, and each milestone's tile, effect and owner.
 func _render_fame_track() -> void:
@@ -750,7 +761,7 @@ func _render_guild(pi: int) -> PanelContainer:
 	if not b.is_empty():
 		t += "\n%s [b]Buildings:[/b] %s" % [ii("build"), ", ".join(b)]
 	if not p.relics.is_empty():
-		t += "\n%s [b]Relics:[/b] %s" % [ii("relic"), fmt("; ".join(p.relics.map(func(r): return "%s (%s)" % [Cards.ITEMS[r].name, Cards.ITEMS[r].text])))]
+		t += "\n%s [b]Relics:[/b] %s" % [ii("relic"), fmt(", ".join(p.relics.map(func(r): return Cards.ITEMS[r].name)))]   # hover a name for its text
 	if not p.stash.is_empty():
 		t += "\n%s [b]Unequipped:[/b] %s" % [ii("equip"), fmt(", ".join(p.stash.map(func(r): return Cards.ITEMS[r].name)))]
 	if not p.keeps.is_empty():
@@ -770,6 +781,7 @@ func _render_guild(pi: int) -> PanelContainer:
 		sb.border_color = Color("e8d9a8")
 		sb.set_border_width_all(3)
 		sb.bg_color = C_GUILD.darkened(0.5)
+	pc.tooltip_text = (pc.tooltip_text + "\n" if pc.tooltip_text != "" else "") + "Small numbers above the resources: expected change tonight (gold after wages)"
 	if not shown:
 		pc.tooltip_text = (pc.tooltip_text + "\n" if pc.tooltip_text != "" else "") + "Click: show this guild's mercenaries and locations"
 		pc.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

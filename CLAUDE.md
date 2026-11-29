@@ -19,7 +19,7 @@ design PDFs (rulebook, cards, player aid, tokens) live one folder up.
   `mode`: cards become clickable (`_interactive()` decides, everything else is
   dimmed), clicks open popups (`_action_menu`, `_bid_popup`), and Work/Quest/
   Attack orders go through `targeting`. Other requests (`pick`, `amounts`) use the
-  bottom bar. Both guild panels sit in `guild_row` (pinned); `guild_box` scrolls the team of `view_pi`
+  bottom bar. Both guild panels sit in `guild_row` (pinned, inside `guild_scroll`, capped at 40% of the column height by `_fit_guilds()` so the team always shows); `guild_box` scrolls the team of `view_pi`
   (`_render_team`, card strips via `_strip`). `fmt()` turns rules text into bbcode with icons from
   `assets/icons/` (stat icons are glyphs of `_stat_font()` so "per 3 Might" is plain text that never wraps inside, since Godot
   can break on both sides of any [img]; ". Owner:" starts a new line;
