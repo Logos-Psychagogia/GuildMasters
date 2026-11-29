@@ -429,7 +429,7 @@ func add_xp(pi: int, m: Dictionary, amt: int) -> void:
 
 func add_fame(pi: int, amt: int) -> void:
 	var p = players[pi]
-	p.fame += amt
+	p.fame = max(0, p.fame + amt)   # fame never goes below 0
 	for s in Cards.FAME_SPACES:
 		if p.fame >= s and not fame_taken.has(s):
 			var t: String = fame_tiles[s]
@@ -1434,6 +1434,8 @@ func night() -> void:
 	changed.emit()
 	for pi in order():
 		await wages(pi)
+	for pi in order():
+		await fire_mercs(pi)
 	await process_tiles()
 	for pi in n:
 		reset_today(pi)
@@ -1610,6 +1612,38 @@ func wages(pi: int) -> void:
 		add_fame(pi, -level(m))
 		note("%s can't pay %s, who leaves the game (-%d fame)." % [p.name, mname(m), level(m)])
 	note("%s pays %d gold in wages." % [p.name, paid])
+
+## After Wages each player may fire any of their mercenaries to make room in the guild. A fired
+## mercenary leaves the game like an unpaid one: -1 fame per level (fame stops at 0).
+## Bot: when its guild is full, it fires its weakest level I mercenary if the market offers a better one.
+func fire_mercs(pi: int) -> void:
+	var p = players[pi]
+	while not p.mercs.is_empty():
+		var m := {}
+		if bots[pi]:
+			if not guild_full(pi):
+				return
+			var weak: Array = p.mercs.filter(func(x): return level(x) == 1)
+			weak.sort_custom(func(a, b): return _merc_score(a) < _merc_score(b))
+			var best := 0.0
+			for r in merc_row:
+				if not r.is_empty():
+					best = max(best, _merc_score(r))
+			if weak.is_empty() or _merc_score(weak[0]) >= best:
+				return
+			m = weak[0]
+		else:
+			var i: int = await pick(pi, "%s, fire a mercenary to make room in your guild (%d/%d)? Each costs 1 fame per level." % [p.name, p.mercs.size(), gval(pi, "size")],
+				p.mercs.map(func(x): return "Fire %s (Lv %d, -%d fame)" % [mname(x), level(x), level(x)]), "Keep everyone")
+			if i < 0:
+				return
+			m = p.mercs[i]
+		remove_merc(pi, m)
+		add_fame(pi, -level(m))
+		note("%s fires %s, who leaves the game (-%d fame)." % [p.name, mname(m), level(m)])
+		changed.emit()
+		if bots[pi]:
+			return
 
 ## Expected resources from tonight's Production: fixed sources, plus revealed Work and
 ## Activate orders when include_orders. Not counted: optional choices (Trading Post,

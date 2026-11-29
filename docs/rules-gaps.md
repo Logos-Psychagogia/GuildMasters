@@ -17,7 +17,7 @@ These replace the rulebook and the printed cards in this build:
 - **Unowned locations can be worked.** Locations in the row (in stock) belong to nobody, but any player may send **1 mercenary per location per day** there. Nobody gets the owner bonus. A player owns one by winning its auction or by conquering it, and only then collects the owner bonus.
 - **Walls:** one wall per location. Building a stronger wall replaces the current one. Conquest removes the wall, and the new owner may build one again.
 - **Pass:** in Morning a player may pass, giving no orders and placing no bids. Passing mercenaries do nothing that day and are not in the garrison.
-- **Night order:** XP and moving equipment, then Build, then Production as the last thing in the day, then Wages, then Reset.
+- **Night order:** XP and moving equipment, then Build, then Production as the last thing in the day, then Wages, then firing (optional, Nov 29: each player may fire any mercenaries for 1 fame per level), then Reset.
 - **Secret Build (Nov 28).** With two human players the Build is secret and simultaneous, like the Morning: each plans alone, then all plans are carried out in turn order. A planned action that is no longer possible then (it can only depend on the other player through shared fame tiles) is skipped.
 - **Unpaid wages:** if you can't pay every wage after production, you choose which mercenaries to pay and keep. The others leave the game, and you lose 1 fame per level of each one.
 - **No XP at Night.** Mercenaries (hired or in the row) no longer gain 1 XP each Night.
@@ -71,7 +71,7 @@ How the digital build reads the places where the Rulebook (Nov 23, 2026) is ambi
 9. **Fenwick** ("works again"): you choose any of your other mercenaries, even one that didn't Work that day, and any location. Owner bonuses trigger again.
 10. **Grim's** Conquest gold uses his Might without attack-only bonuses.
 11. **Mira:** "1 resource less" takes 1 off the largest part of the cost. Her level I "+1 gold when you upgrade or build" also counts walls and guild buildings. Her discount doesn't apply to guild buildings, since the card says upgrades and walls.
-12. **Unpaid wages:** discounts (Mess Hall, Shrine of the Saint) come off the total. A departing mercenary's equipment goes back to the item deck. Fame can go below 0.
+12. **Unpaid wages:** discounts (Mess Hall, Shrine of the Saint) come off the total. A departing mercenary's equipment goes back to the item deck. Fame never goes below 0 (changed Nov 29).
 
 **Conflicts**
 13. **Sealed Vickrey auctions (Nov 28).** Every auction (Round 1 hiring and later mercenaries and locations) is sealed second-price: the highest bid wins and pays the second-highest bid on that card, or the minimum bid when it is the only bid. Ties: lower fame wins, then fewer mercenaries, then the player who is not first (the priority token holder loses). Bots offer 4 of their most plentiful material (wood, stone or metal) when they have 6+, accept any offer worth 4+ in total, and never counter.

@@ -8,6 +8,7 @@ func _initialize() -> void:
 func _run() -> void:
 	var fails := 0
 	fails += await _rules_checks()
+	var fired := 0
 	for s in range(1, 41):
 		var g := Game.new()
 		g.setup(["A", "B"], [true, true], s)
@@ -19,7 +20,10 @@ func _run() -> void:
 		elif s <= 3:
 			for l in g.log_lines.slice(-4):
 				print("  ", l)
+		fired += g.log_lines.filter(func(l): return " fires " in l).size()
 		print("seed %d: rounds %d, legends done %d, winner %s, scores %s" % [s, g.round_num, g.legends_done.size(), g.players[g.winner].name, g.final_scores.map(func(x): return x.total)])
+	print("bot firings in 40 games: %d" % fired)
+	fails += _check(fired > 0, "a bot with a full guild fires its weakest mercenary at least once in 40 games")
 	print("FAILS: %d" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -56,6 +60,19 @@ func _rules_checks() -> int:
 	f += _check(g.players[1].gold == gold0 + 10 and g.fame_taken.get(5, -1) == 1, "treasure tile")
 	g.add_fame(0, 6)
 	f += _check(not "treasure" in g.players[0].tiles, "second player gets nothing")
+	# firing: -1 fame per level, never below 0; a bot with room in its guild keeps everyone
+	var fm := g.new_merc("varn", 0)
+	fm.xp = 3
+	g.players[0].mercs = [fm]
+	g.players[0].fame = 1
+	g.bots[0] = false
+	g.need_choice.connect(func(r): if r.kind == "pick": g.provide.call_deferred(0), CONNECT_ONE_SHOT)
+	await g.fire_mercs(0)
+	f += _check(g.players[0].mercs.is_empty() and g.players[0].fame == 0, "firing a Lv 2 at 1 fame leaves 0 fame")
+	g.bots[0] = true
+	g.players[0].mercs = [g.new_merc("kael", 0)]
+	await g.fire_mercs(0)
+	f += _check(g.players[0].mercs.size() == 1, "bot with room keeps its mercenary")
 	g.players[0].fame = 0
 	g.players[1].fame = 3
 	f += _check(g.tie_winner([0, 1]) == 0, "tie: less fame wins")

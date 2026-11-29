@@ -222,7 +222,7 @@ func _s2() -> void:
 		["bid", "2. Morning", "In secret, each player gives every mercenary an order and places bids on mercenaries and locations in the rows. Online, both players do this at the same time on their own screens; in hot-seat a cover screen hides your choices from the other player."],
 		["attack", "3. Noon", "Orders are revealed and resolved in this order: [b]attacks[/b], then [b]quests[/b], then [b]auctions[/b]."],
 		["fame", "4. Evening", "Conquered and bought locations change owner. Completed quests pay their rewards."],
-		["night", "5. Night", "Build (upgrades, walls, buildings, equipment), then Production (Work, Activate, income), then Wages."]])
+		["night", "5. Night", "Build (upgrades, walls, buildings, equipment), then Production (Work, Activate, income), then Wages, then you may fire mercenaries."]])
 	_p("[b]Round 1 is special:[/b] there are no orders. Each player secretly bids on exactly one mercenary (at least its cost). Highest bid hires and pays the second-highest bid; losers bid again until everyone has one mercenary.")
 
 func _s3() -> void:
@@ -303,7 +303,8 @@ func _s9() -> void:
 	_rows([
 		["build", "Build", "In secret, like the Morning (online both at once, in hot-seat behind the cover): raise the guild a level, upgrade locations, build walls and buildings, move equipment. Everyone's builds happen together, in turn order, once all players are done. Buildings produce from the next Night."],
 		["work", "Production", "Working mercenaries produce, Activate abilities happen, then income: your guild's gold, buildings, Night: abilities of defending mercenaries, kept bonuses and fame tiles."],
-		["gold", "Wages", "Pay 1 gold per level of each mercenary. If you can't pay everyone you choose who stays; the rest leave the game and you lose 1 fame per level of each."]])
+		["gold", "Wages", "Pay 1 gold per level of each mercenary. If you can't pay everyone you choose who stays; the rest leave the game and you lose 1 fame per level of each."],
+		["fame", "Firing", "After Wages you may fire any of your mercenaries to make room in your guild. Each one leaves the game and costs 1 fame per level. Fame never goes below 0."]])
 	_p("[b]Buildings[/b] (build as many as you like):")
 	var b := []
 	for k in Cards.BUILDINGS:
